@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"runtime"
 	"slices"
@@ -16,7 +17,9 @@ import (
 	"testing"
 
 	"github.com/iRavenIO/brokkr/bundle"
+	xhtml "golang.org/x/net/html"
 
+	"github.com/iRavenIO/einherjar/layers"
 	"github.com/iRavenIO/einherjar/profile"
 	"github.com/iRavenIO/einherjar/skills"
 )
@@ -746,15 +749,15 @@ func TestPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := string(data)
-	for _, want := range []string{"Never write &lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;/pre&gt;&lt;img src=x&gt;.", "===== base acme =====",
-		"===== profile reviewer =====", "===== person =====", "Answer in German.", "The skill checklist runs 1 script", "scripts/run.sh"} {
+	for _, want := range []string{"Never write &lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;/pre&gt;&lt;img src=x&gt;.", "<bdi>base acme</bdi>",
+		"<bdi>profile reviewer</bdi>", "<bdi>person</bdi>", "Answer in German.", "The skill <bdi>checklist</bdi> runs 1 script", "scripts/run.sh"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not hold %q", want)
 		}
 	}
 	last := 0
 	for _, layer := range []string{"base a-first", "base acme", "profile reviewer", "person"} {
-		at := strings.Index(page, "<h3>===== "+layer+" =====</h3>")
+		at := strings.Index(page, "<h3>===== <bdi>"+layer+"</bdi> =====</h3>")
 		if at < last {
 			t.Errorf("the layer %s stands at %d, behind %d", layer, at, last)
 		}
@@ -791,6 +794,105 @@ func TestPage(t *testing.T) {
 	d.want(wrongCall, nil, "show", "reviewer", "--html", path, "--json")
 }
 
+// hostile is put into every place of the page that shows a name or a text.
+const hostile = "\"'><script>alert(1)</script><img src=x onerror=alert(1)><a href=\"javascript:alert(1)\">\n</td></tr></pre><h1>new</h1>\u202e\u2066end"
+
+// fillAll puts s into every text below v, and gives every list two entries.
+func fillAll(v reflect.Value, s string) {
+	switch v.Kind() {
+	case reflect.String:
+		v.SetString(s)
+	case reflect.Slice:
+		v.Set(reflect.MakeSlice(v.Type(), 2, 2))
+		for i := range v.Len() {
+			fillAll(v.Index(i), s)
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			fillAll(v.Field(i), s)
+		}
+	}
+}
+
+// pageOf writes a page in which each name and each text is s.
+func pageOf(t *testing.T, s string) string {
+	t.Helper()
+	facts := skills.Facts{}
+	fillAll(reflect.ValueOf(&facts).Elem(), s)
+	content := page{Name: s, Chosen: s, Size: 7, PersonLeftOut: leftOut, Values: []value{{s, s, s}}, Skills: []skillFacts{{s, facts}}, NotRead: notRead,
+		Layers: []pageLayer{{layers.Source{Kind: profile.Kind(s), Name: s}, s, s}}}
+	var out strings.Builder
+	if err := pageForm.Execute(&out, content); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
+// shapeOf gives the elements of a page with their attributes, and the text of each.
+func shapeOf(t *testing.T, page string) (shape, texts []string) {
+	t.Helper()
+	top, err := xhtml.Parse(strings.NewReader(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for n := range top.Descendants() {
+		switch n.Type {
+		case xhtml.ElementNode:
+			shape = append(shape, fmt.Sprint(n.Data, n.Attr))
+		case xhtml.TextNode:
+			texts = append(texts, n.Data)
+		}
+	}
+	return shape, texts
+}
+
+func TestPage_NamesAndTextsAreText(t *testing.T) {
+	plain, plainTexts := shapeOf(t, pageOf(t, "plain"))
+	have, texts := shapeOf(t, pageOf(t, hostile))
+	if !slices.Equal(have, plain) {
+		t.Errorf("a hostile name changes the page:\n%q\n%q", have, plain)
+	}
+	shown := 0
+	for _, text := range texts {
+		if strings.ContainsAny(text, "\u202e\u2066") {
+			t.Errorf("a character that turns the line is in the page: %q", text)
+		}
+		if !strings.Contains(text, "<script>") {
+			continue
+		}
+		shown++
+		if !strings.Contains(text, `\u202e\u2066end`) {
+			t.Errorf("the characters are not shown by their number: %q", text)
+		}
+	}
+	// Each place that shows a plain name shows the hostile one.
+	want := 0
+	for _, text := range plainTexts {
+		if strings.Contains(text, "plain") {
+			want++
+		}
+	}
+	if shown != want || want < 10 {
+		t.Errorf("the hostile text stands in %d places, a plain one in %d", shown, want)
+	}
+}
+
+func TestPage_Policy(t *testing.T) {
+	const want = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`
+	page := pageOf(t, "plain")
+	at := strings.Index(page, want)
+	if at < 0 || at > strings.Index(page, "<style>") || strings.Count(page, "Content-Security-Policy") != 1 {
+		t.Error("the page has another policy than it should, or has it too late")
+	}
+}
+
+func TestShownText_KeepsWhatPersianNeeds(t *testing.T) {
+	const text = "می\u200cنویسد\n\tدو"
+	if have := shownText(text); have != text {
+		t.Errorf("have %q", have)
+	}
+}
+
 func TestPartsOfThePage(t *testing.T) {
 	d := team(t)
 	folder := filepath.Join(d.repo, "profiles/writer")
@@ -809,15 +911,15 @@ func TestPartsOfThePage(t *testing.T) {
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("have %v, %v", info.Mode(), err)
 	}
-	digest := regexp.MustCompile(`<h3>===== profile writer =====</h3>\n<p class="digest">(sha256:[0-9a-f]{64})</p>`).FindSubmatch(data)
+	digest := regexp.MustCompile(`<h3>===== <bdi>profile writer</bdi> =====</h3>\n<p class="digest">(sha256:[0-9a-f]{64})</p>`).FindSubmatch(data)
 	if digest == nil {
 		t.Fatalf("the page has no digest of the profile: %s", data)
 	}
 	if err := bundle.Check(folder, string(digest[1])); err != nil {
 		t.Error(err)
 	}
-	for _, want := range []string{"<p>You chose the profile writer.</p>", "<td>model.name</td><td>large</td><td>profile writer</td>",
-		"<td>limits.turns</td><td>60</td><td>profile writer; nobody holds this limit yet</td>"} {
+	for _, want := range []string{"<p><bdi>You chose the profile writer.</bdi></p>", "<td><bdi>model.name</bdi></td><td><bdi>large</bdi></td><td><bdi>profile writer</bdi></td>",
+		"<td><bdi>limits.turns</bdi></td><td><bdi>60</bdi></td><td><bdi>profile writer; nobody holds this limit yet</bdi></td>"} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("the page does not hold %s", want)
 		}
