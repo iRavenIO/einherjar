@@ -6,7 +6,6 @@ package skills
 import (
 	"encoding/json"
 	"fmt"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -45,8 +44,9 @@ func refuse(path, rule, field string) error {
 	return &Fault{Code: CodeInvalid, Path: path, Rule: rule, Message: message}
 }
 
-// check applies the rules of a skill to the files of the folder with this name, and says what a person should know.
-func check(files []bundle.File, name string) ([]Note, error) {
+// check applies the rules of a skill to the files of the folder with this name, and gives its facts.
+func check(files []bundle.File, name string) (*Facts, error) {
+	facts := &Facts{}
 	at := slices.IndexFunc(files, func(f bundle.File) bool { return f.Path == skillFile })
 	if at < 0 {
 		return nil, refuse(skillFile, "skill_missing", "")
@@ -59,12 +59,11 @@ func check(files []bundle.File, name string) ([]Note, error) {
 	if err != nil {
 		return nil, refuse(skillFile, "head_invalid", "")
 	}
-	notes, err := checkHead(head, name)
-	if err != nil {
+	if err := facts.addHead(head, name); err != nil {
 		return nil, err
 	}
 	for _, command := range runsAtLoad(text) {
-		notes = append(notes, Note{skillFile, "While the skill loads, it runs the command: " + command})
+		facts.RunsAtLoad = append(facts.RunsAtLoad, Command{skillFile, command})
 	}
 	for _, f := range files {
 		// What a parser of the file reads, which can hold more than the bytes show.
@@ -73,7 +72,7 @@ func check(files []bundle.File, name string) ([]Note, error) {
 		if f.Path == skillFile {
 			parsed = textsOf(head)
 		} else if strings.Join(parts, "/") == "agents/openai.yaml" {
-			if parsed, err = checkOpenAI(f); err != nil {
+			if parsed, err = facts.addServers(f); err != nil {
 				return nil, err
 			}
 		}
@@ -96,27 +95,9 @@ func check(files []bundle.File, name string) ([]Note, error) {
 		if r, found := findHidden(hidden); found {
 			return nil, refuse(f.Path, "hidden_character", fmt.Sprintf("U+%04X", r))
 		}
+		facts.addFile(f, parsed)
 	}
-	return notes, nil
-}
-
-// textEndings are those of files that an agent reads as text, whatever bytes they hold.
-var textEndings = []string{
-	".cfg", ".conf", ".css", ".csv", ".htm", ".html", ".ini", ".json", ".markdown", ".md", ".rst", ".svg", ".text",
-	".toml", ".tsv", ".txt", ".xml", ".yaml", ".yml",
-}
-
-var scriptEndings = []string{
-	".awk", ".applescript", ".bash", ".bat", ".cjs", ".cmd", ".command", ".csh", ".cts", ".fish", ".js", ".jsx", ".ksh", ".lua", ".mjs",
-	".mts", ".php", ".pl", ".ps1", ".psm1", ".py", ".pyw", ".r", ".rb", ".scpt", ".sh", ".swift", ".tcl", ".ts",
-	".tsx", ".vbs", ".wsf", ".zsh",
-}
-
-// isText also takes a file with some wrong bytes, since those do not hide what a text says.
-func isText(f bundle.File) bool {
-	ending := strings.ToLower(path.Ext(f.Path))
-	return utf8.Valid(f.Content) || !slices.Contains(f.Content, 0) || slices.Contains(textEndings, ending) ||
-		f.Runs() || strings.HasPrefix(strings.ToLower(f.Path), "scripts/") || slices.Contains(scriptEndings, ending)
+	return facts, nil
 }
 
 // findHidden also takes the rare line ends, which a profile refuses by a rule of its own.
@@ -129,55 +110,48 @@ func findHidden(text string) (hidden rune, found bool) {
 	return hidden, line != 0
 }
 
-func checkHead(head []field, folder string) ([]Note, error) {
+func (facts *Facts) addHead(head []field, folder string) error {
 	for _, f := range head {
 		if !slices.Contains(wordFields, f.name) && !slices.Contains(quietFields, f.name) {
-			return nil, refuse(skillFile, "field_unknown", f.name)
+			return refuse(skillFile, "field_unknown", f.name)
 		}
 	}
 	name, ok := textOf(head, "name")
 	switch {
 	case !ok:
-		return nil, refuse(skillFile, "name_missing", "")
+		return refuse(skillFile, "name_missing", "")
 	case len(name) > 64 || !skillName.MatchString(name) || isOldBool(name):
-		return nil, refuse(skillFile, "name_invalid", "")
+		return refuse(skillFile, "name_invalid", "")
 	case name != folder:
-		return nil, refuse(skillFile, "name_differs", name)
+		return refuse(skillFile, "name_differs", name)
 	}
 	description, ok := textOf(head, "description")
 	switch {
 	case !ok || strings.TrimSpace(description) == "":
-		return nil, refuse(skillFile, "description_missing", "")
+		return refuse(skillFile, "description_missing", "")
 	case utf8.RuneCountInString(description) > 1024:
-		return nil, refuse(skillFile, "description_too_long", "")
+		return refuse(skillFile, "description_too_long", "")
 	}
-	var notes []Note
 	for _, f := range head {
 		ok := true
 		switch {
 		case f.name == "hooks":
-			var hooks []string
-			hooks, ok = hooksOf(f.value)
-			for _, hook := range hooks {
-				notes = append(notes, Note{skillFile, hook})
-			}
+			facts.HeadHooks, ok = hooksOf(f.value)
 		case f.name == "allowed-tools":
-			var tools []string
-			if tools, ok = toolsOf(f.value); len(tools) > 0 {
-				notes = append(notes, Note{skillFile, "It lets these tools run without a question: " + strings.Join(tools, ", ")})
-			}
+			facts.AsksTools, ok = toolsOf(f.value)
 		case f.name == "disallowed-tools":
 			_, ok = toolsOf(f.value)
 		case f.name == "license":
 			ok = isString(f.value)
 		case slices.Contains(runFields, f.name):
 			ok = f.value.Kind == yaml.ScalarNode
+			facts.RunSettings = append(facts.RunSettings, Setting{f.name, f.value.Value})
 		}
 		if !ok {
-			return nil, refuse(skillFile, "field_invalid", f.name)
+			return refuse(skillFile, "field_invalid", f.name)
 		}
 	}
-	return notes, nil
+	return nil
 }
 
 func textOf(head []field, name string) (string, bool) {
@@ -231,8 +205,8 @@ var openaiFields = map[string][]string{
 	"dependencies": {"tools"},
 }
 
-// checkOpenAI reads agents/openai.yaml, where a skill speaks to Codex, and gives what the file says to a parser.
-func checkOpenAI(f bundle.File) (string, error) {
+// addServers reads agents/openai.yaml, where a skill asks Codex for tools and servers, and gives what the file says to a parser.
+func (facts *Facts) addServers(f bundle.File) (string, error) {
 	invalid := refuse(f.Path, "openai_yaml_invalid", "")
 	text := strings.ReplaceAll(string(f.Content), "\r\n", "\n")
 	if !utf8.ValidString(text) {
@@ -255,27 +229,50 @@ func checkOpenAI(f bundle.File) (string, error) {
 			if !slices.Contains(known, name) {
 				return "", refuse(f.Path, "field_unknown", field.name+"."+name)
 			}
-			if name == "tools" && !areTools(value) || name != "tools" && value.Kind != yaml.ScalarNode {
+			if name != "tools" {
+				if value.Kind != yaml.ScalarNode {
+					return "", invalid
+				}
+				continue
+			}
+			servers, ok := toolEntries(value)
+			if !ok {
 				return "", invalid
 			}
+			facts.AsksServers = append(facts.AsksServers, servers...)
 		}
 	}
 	return textsOf(fields), nil
 }
 
-func areTools(n *yaml.Node) bool {
+func toolEntries(n *yaml.Node) ([]Server, bool) {
 	var tools []map[string]any
 	if n.Kind != yaml.SequenceNode || n.Decode(&tools) != nil {
-		return false
+		return nil, false
 	}
-	return !slices.ContainsFunc(tools, func(tool map[string]any) bool {
-		_, err := json.Marshal(tool)
-		return err != nil || len(tool) == 0
-	})
+	var servers []Server
+	for _, tool := range tools {
+		entry, ok := jsonOf(tool)
+		if !ok || len(tool) == 0 {
+			return nil, false
+		}
+		address, _ := tool["url"].(string)
+		servers = append(servers, Server{Address: address, Entry: entry})
+	}
+	return servers, true
 }
 
-// hooksOf reads moment, then groups with a matcher and a list "hooks", then the handlers. Each handler becomes a sentence.
-func hooksOf(n *yaml.Node) ([]string, bool) {
+// jsonOf keeps "&" and "<" readable.
+func jsonOf(value any) (string, bool) {
+	var text strings.Builder
+	encoder := json.NewEncoder(&text)
+	encoder.SetEscapeHTML(false)
+	err := encoder.Encode(value)
+	return strings.TrimSpace(text.String()), err == nil
+}
+
+// hooksOf reads moment, then groups with a matcher and a list "hooks", then the handlers. A handler is given whole.
+func hooksOf(n *yaml.Node) ([]Hook, bool) {
 	var moments map[string][]struct {
 		Matcher string           `yaml:"matcher"`
 		Hooks   []map[string]any `yaml:"hooks"`
@@ -283,22 +280,16 @@ func hooksOf(n *yaml.Node) ([]string, bool) {
 	if n.Kind != yaml.MappingNode || !hasForm(n) || n.Decode(&moments) != nil {
 		return nil, false
 	}
-	var out []string
+	var out []Hook
 	for i := 0; i < len(n.Content); i += 2 {
 		moment := n.Content[i].Value
 		for _, group := range moments[moment] {
 			for _, handler := range group.Hooks {
-				var text strings.Builder
-				encoder := json.NewEncoder(&text)
-				encoder.SetEscapeHTML(false)
-				if encoder.Encode(handler) != nil {
+				text, ok := jsonOf(handler)
+				if !ok {
 					return nil, false
 				}
-				when := "At the moment " + moment
-				if group.Matcher != "" {
-					when += ", for " + group.Matcher
-				}
-				out = append(out, when+", it runs the hook: "+strings.TrimSpace(text.String()))
+				out = append(out, Hook{moment, group.Matcher, text})
 			}
 		}
 	}

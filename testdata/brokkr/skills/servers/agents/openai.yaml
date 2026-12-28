@@ -1,0 +1,10 @@
+interface:
+  display_name: Hello
+policy:
+  allow_implicit_invocation: false
+dependencies:
+  tools:
+    - type: mcp
+      value: greetings
+      transport: streamable_http
+      url: "https://mcp.example.com/mcp"

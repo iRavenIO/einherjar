@@ -10,22 +10,26 @@ import (
 	"github.com/iRavenIO/einherjar/skills"
 )
 
-// skillNote is a sentence for a person about something that a skill does by itself.
-type skillNote struct {
-	Skill string `json:"skill"`
-	skills.Note
+// skillFacts is what a skill can do beside giving a text to a model.
+type skillFacts struct {
+	Skill string       `json:"skill"`
+	Facts skills.Facts `json:"facts"`
 }
 
-func (n skillNote) String() string {
-	return printable(fmt.Sprintf("Note on the skill %s, %s: %s", n.Skill, n.File, n.Text))
-}
+// notRead stands behind the facts whose files Einherjar only names.
+const notRead = "; Einherjar does not say what this does"
 
-func notesOf(skill *skills.Skill) []skillNote {
-	var notes []skillNote
-	for _, note := range skill.Notes {
-		notes = append(notes, skillNote{skill.Name, note})
+func (c *call) printFacts(s skillFacts) {
+	for _, fact := range s.Facts.Found() {
+		sentence := fact.Sentence
+		if fact.Name == "scripts" || fact.Name == "binary_files" {
+			sentence += notRead
+		}
+		c.printf("The skill %s %s (%s):\n", s.Skill, sentence, fact.Name)
+		for _, detail := range fact.Details {
+			c.printf("  %s\n", printable(detail))
+		}
 	}
-	return notes
 }
 
 func (c *call) skills() string { return filepath.Join(c.repository, "skills") }
@@ -55,10 +59,10 @@ func (c *call) skill(name, named string) (*skills.Skill, error) {
 }
 
 // checkSkills finds each skill that the layer in this folder names, with the bytes that it names.
-func (c *call) checkSkills(folder string, parts []profile.Part) ([]skillNote, error) {
+func (c *call) checkSkills(folder string, parts []profile.Part) ([]skillFacts, error) {
 	head := filepath.Join(folder, profile.HeadFile)
 	var found findings
-	var notes []skillNote
+	var facts []skillFacts
 	for _, part := range parts {
 		skill, err := c.skill(part.Name, head)
 		if faults, ok := errors.AsType[findings](err); ok {
@@ -72,18 +76,18 @@ func (c *call) checkSkills(folder string, parts []profile.Part) ([]skillNote, er
 				"the skill %q has the digest %s, and %s is named here", part.Name, skill.Digest, part.Digest)})
 			continue
 		}
-		notes = append(notes, notesOf(skill)...)
+		facts = append(facts, skillFacts{skill.Name, skill.Facts})
 	}
 	if len(found) > 0 {
 		return nil, found
 	}
-	return notes, nil
+	return facts, nil
 }
 
 // mergedSkills checks the skills of every layer of a merged profile.
-func (c *call) mergedSkills(merged *layers.Merged) ([]skillNote, error) {
+func (c *call) mergedSkills(merged *layers.Merged) ([]skillFacts, error) {
 	var found findings
-	var notes []skillNote
+	var facts []skillFacts
 	seen := map[string]bool{}
 	for _, brings := range merged.Brings {
 		folder := c.profiles()
@@ -96,15 +100,15 @@ func (c *call) mergedSkills(merged *layers.Merged) ([]skillNote, error) {
 		} else if err != nil {
 			return nil, err
 		}
-		for _, note := range more {
-			if text := note.String(); !seen[text] {
-				seen[text] = true
-				notes = append(notes, note)
+		for _, one := range more {
+			if !seen[one.Skill] {
+				seen[one.Skill] = true
+				facts = append(facts, one)
 			}
 		}
 	}
 	if len(found) > 0 {
 		return nil, found
 	}
-	return notes, nil
+	return facts, nil
 }

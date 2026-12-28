@@ -499,8 +499,9 @@ func TestPin(t *testing.T) {
 	if err := os.Chmod(path, 0o640); err != nil {
 		t.Fatal(err)
 	}
-	notes := []string{"Note on the skill checklist, SKILL.md: It lets these tools run without a question: Bash\n",
-		"Note on the skill checklist, SKILL.md: At the moment Stop, it runs the hook: "}
+	notes := []string{"The skill checklist uses 1 tool without a question to the person (asks_tools):\n  Bash\n",
+		"The skill checklist runs a program at a moment of the agent's work (head_hooks):\n  Stop: {\"command\":\"./done.sh\"}\n",
+		"The skill checklist runs 1 script; Einherjar does not say what this does (scripts):\n  scripts/run.sh\n"}
 	d.want(good, append(notes, "before "+zero), "pin", "reviewer")
 	skill, err := skills.Read(filepath.Join(d.repo, "skills/checklist"))
 	if err != nil {
@@ -516,11 +517,11 @@ func TestPin(t *testing.T) {
 		t.Errorf("have %v, %v", entries, err)
 	}
 	d.want(good, append(notes, skill.Digest+", as before"), "pin", "reviewer")
-	d.want(good, []string{`"old": "` + skill.Digest, `"new": "` + skill.Digest, `"file": "SKILL.md"`}, "pin", "reviewer", "--json")
+	d.want(good, []string{`"old": "` + skill.Digest, `"new": "` + skill.Digest, `"asks_tools": [`}, "pin", "reviewer", "--json")
 	d.want(good, nil, "check")
 	d.want(good, nil, "check", "profiles/reviewer")
 	d.want(good, notes, "show", "reviewer")
-	d.want(good, []string{`"skill_notes"`, `"skill": "checklist"`}, "show", "reviewer", "--json")
+	d.want(good, []string{`"skill_facts"`, `"skill": "checklist"`}, "show", "reviewer", "--json")
 	d.want(good, nil, place...)
 
 	script := filepath.Join(d.repo, "skills/checklist/scripts/run.sh")
@@ -573,7 +574,7 @@ func TestPinWritesAllOrNothing(t *testing.T) {
 func TestSkillCannotForgeALine(t *testing.T) {
 	d := skilled(t, "")
 	d.put(filepath.Join(d.repo, "skills/checklist/SKILL.md"), fmt.Sprintf(skillText, "")+"!`a\nchecklist: fine`\n")
-	want := `it runs the command: a\nchecklist: fine` + "\n"
+	want := `  SKILL.md: a\nchecklist: fine` + "\n"
 	d.want(good, []string{want}, "pin", "reviewer")
 	d.want(good, []string{want}, "show", "reviewer")
 
@@ -606,5 +607,41 @@ func TestSetDigests(t *testing.T) {
 		if string(have) != want || (err == nil) != (want != "") {
 			t.Errorf("%s: have %s, %v", head, have, err)
 		}
+	}
+}
+
+// Only some file systems take a name that is not UTF-8.
+func TestNameThatIsNotUTF8(t *testing.T) {
+	d := skilled(t, "")
+	if err := os.Symlink("SKILL.md", filepath.Join(d.repo, "skills/checklist/a\xff.md")); err != nil {
+		t.Skip(err)
+	}
+	var found []finding
+	out := d.want(faulty, nil, "check", "--json")
+	if err := json.Unmarshal([]byte(out), &found); err != nil || len(found) != 1 || found[0].Code != "skill_invalid" ||
+		!strings.HasSuffix(found[0].File, "a\ufffd.md") {
+		t.Errorf("have %q, %v", out, err)
+	}
+	d.want(faulty, []string{"skill_invalid skills/checklist/a\ufffd.md: not_plain_file"}, "check")
+}
+
+func TestTwoLayersWithOneSkill(t *testing.T) {
+	d := skilled(t, "")
+	d.want(good, nil, "pin", "reviewer")
+	skill, err := skills.Read(filepath.Join(d.repo, "skills/checklist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.layer(filepath.Join(d.repo, "bases/acme"),
+		`"kind":"base","name":"acme","description":"d","skills":[{"name":"checklist","digest":"`+skill.Digest+`"}]`, baseText)
+	if out := d.want(good, nil, "show", "reviewer"); strings.Count(out, "The skill checklist runs 1 script") != 1 {
+		t.Errorf("have %s", out)
+	}
+	var have struct {
+		Facts []skillFacts `json:"skill_facts"`
+	}
+	out := d.want(good, nil, "show", "reviewer", "--json")
+	if err := json.Unmarshal([]byte(out), &have); err != nil || len(have.Facts) != 1 || len(have.Facts[0].Facts.Scripts) != 1 {
+		t.Errorf("have %+v, %v", have, err)
 	}
 }

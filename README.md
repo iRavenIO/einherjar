@@ -128,7 +128,21 @@ A profile or a base names a skill by its name and its digest. The skill lies in 
 
 The digest and the rules are those of the library [Brokkr](https://github.com/iRavenIO/brokkr), so a skill has the same digest in a folder and in the library. A skill that breaks a rule is refused with `skill_invalid`, the file and the name of the rule. A folder with a link, a part of a plugin, a second skill, settings or standing instructions of an agent, a hidden character or a field of the head that is not known is not taken. It holds at most 512 files and 16 MiB.
 
-**Three things do not refuse a skill, although they can run something:** `hooks` in its head, `allowed-tools`, and a command that runs while the skill loads. `pin` and `show` name each of them every time. Read these notes before you use the skill. No note does not mean that a skill is safe: two more things pass without one today, fields of the head that change how the skill runs, such as `model` and `shell`, and the tools and servers in `agents/openai.yaml`.
+A compiled program under `scripts/` is refused too: every file there is searched for hidden characters, and a program holds bytes that are some.
+
+**A skill can hold more than its text, and that does not refuse it.** `pin` and `show` name it every time, with Brokkr's names. Read it before you use the skill:
+
+| Name | The skill |
+|---|---|
+| `head_hooks` | runs a program at a moment of the agent's work |
+| `runs_at_load` | runs a command while it loads. An example in a block of code can look like one |
+| `asks_tools` | uses tools without a question to you |
+| `asks_servers` | asks Codex for a tool or a server, in `agents/openai.yaml` |
+| `run_settings` | changes how it runs: `agent`, `background`, `context`, `effort`, `model`, `shell` |
+| `secrets_suspected` | has a file that seems to hold a key or a token |
+| `scripts`, `binary_files` | has a script, or a file that is not text. Einherjar names the file and cannot say what it does |
+
+A text can also ask an agent to do something. No program finds that for you: read the skill.
 
 ## The merge
 

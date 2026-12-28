@@ -12,14 +12,15 @@ import (
 	"slices"
 
 	"github.com/iRavenIO/einherjar/profile"
+	"github.com/iRavenIO/einherjar/skills"
 )
 
 // pinned is what pin did for one skill.
 type pinned struct {
-	Name  string      `json:"name"`
-	Old   string      `json:"old"`
-	New   string      `json:"new"`
-	Notes []skillNote `json:"notes"`
+	Name  string       `json:"name"`
+	Old   string       `json:"old"`
+	New   string       `json:"new"`
+	Facts skills.Facts `json:"facts"`
 }
 
 func pinCommand(c *call, _ *flag.FlagSet) func() error {
@@ -43,7 +44,7 @@ func pinCommand(c *call, _ *flag.FlagSet) func() error {
 			} else if err != nil {
 				return err
 			}
-			done = append(done, pinned{part.Name, part.Digest, skill.Digest, append([]skillNote{}, notesOf(skill)...)})
+			done = append(done, pinned{part.Name, part.Digest, skill.Digest, skill.Facts})
 		}
 		if len(found) > 0 {
 			return found
@@ -65,16 +66,14 @@ func pinCommand(c *call, _ *flag.FlagSet) func() error {
 			} else {
 				c.printf("%s: %s, before %s\n", p.Name, p.New, p.Old)
 			}
-			for _, note := range p.Notes {
-				c.printf("%s\n", note)
-			}
+			c.printFacts(skillFacts{p.Name, p.Facts})
 		}
 		return nil
 	}
 }
 
 // pin writes the digests into the head of the profile, and puts the new file in its place at once.
-func pin(folder string, skills []pinned) error {
+func pin(folder string, all []pinned) error {
 	path := filepath.Join(folder, profile.HeadFile)
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -84,7 +83,7 @@ func pin(folder string, skills []pinned) error {
 	if err != nil {
 		return err
 	}
-	changed, err := setDigests(head, skills)
+	changed, err := setDigests(head, all)
 	if err != nil {
 		return err
 	}
@@ -105,8 +104,8 @@ func pin(folder string, skills []pinned) error {
 }
 
 // setDigests changes the digest of each skill and leaves every other byte as it is. The old digests must
-// stand in the head in the order of skills.
-func setDigests(head []byte, skills []pinned) ([]byte, error) {
+// stand in the head in the order of all.
+func setDigests(head []byte, all []pinned) ([]byte, error) {
 	differs := fmt.Errorf("%s was changed by somebody else; nothing is written", profile.HeadFile)
 	var out []byte
 	written, count := 0, 0
@@ -119,7 +118,7 @@ func setDigests(head []byte, skills []pinned) ([]byte, error) {
 		if err != nil {
 			return nil, differs
 		}
-		if count == len(skills) || token.Kind() != '"' ||
+		if count == len(all) || token.Kind() != '"' ||
 			decoder.StackPointer() != jsontext.Pointer(fmt.Sprintf("/skills/%d/digest", count)) {
 			continue
 		}
@@ -127,16 +126,16 @@ func setDigests(head []byte, skills []pinned) ([]byte, error) {
 		if err != nil {
 			return nil, differs
 		}
-		if text, err := jsontext.AppendUnquote(nil, value); err != nil || string(text) != skills[count].Old {
+		if text, err := jsontext.AppendUnquote(nil, value); err != nil || string(text) != all[count].Old {
 			return nil, differs
 		}
 		end := int(decoder.InputOffset())
 		out = append(out, head[written:end-len(value)]...)
-		out = append(out, `"`+skills[count].New+`"`...)
+		out = append(out, `"`+all[count].New+`"`...)
 		written = end
 		count++
 	}
-	if count != len(skills) {
+	if count != len(all) {
 		return nil, differs
 	}
 	return append(out, head[written:]...), nil
