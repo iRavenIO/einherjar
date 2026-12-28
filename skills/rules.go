@@ -90,7 +90,7 @@ func check(files []bundle.File, name string) (*Facts, error) {
 		}
 		hidden := f.Path + "\n" + parsed
 		if isText(f) {
-			hidden += "\n" + string(f.Content)
+			hidden += "\n" + strings.TrimPrefix(string(f.Content), "\uFEFF") // there it names the encoding
 		}
 		if r, found := findHidden(hidden); found {
 			return nil, refuse(f.Path, "hidden_character", fmt.Sprintf("U+%04X", r))

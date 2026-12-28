@@ -204,7 +204,7 @@ A harness is described by a recipe, a file in the form of [Aviary](https://githu
 | `profile_invalid` | A key that is unknown, missing, not allowed or has a wrong value; a missing file, a file that does not belong there or a link in the folder |
 | `reserved_key` | One of the keys `knowledge`, `memory` and `role`, or a folder `knowledge` or `memory`: they are kept for later |
 | `text_too_long` | The text is over its bound. It is never cut |
-| `hidden_character` | A character that a reader does not see: a direction control, a tag, a zero width character, a control character, private use. U+200C and U+200D pass where a script or an emoji needs them |
+| `hidden_character` | A character that a reader does not see: a direction control, a tag, a zero width character, a control character, private use. U+200C and U+200D pass where a script or an emoji needs them, and so do a selector such as U+FE0F after an emoji and the keycaps, such as 1️⃣. The rule is the one of Brokkr, but for a mark at the start of the file and a digit, `#` or `*` with a selector, unless it is U+FE0F and U+20E3 follows; these are refused here |
 | `import_found` | A word that begins with `@`. Some harnesses read it as "put this file here". It passes in back quotes and in a block fenced with back quotes, if every reader agrees that it is code. A block fenced with `~~~` does not count: some harnesses know back quotes only. An address like `a@b.example` passes |
 | `fence_open` | Back quotes, a fenced block, a block of HTML or the definition of a link that are not closed, so that they would reach into the next layer |
 | `forged_header` | A line that begins with `=====`, like the line that will stand above each layer |

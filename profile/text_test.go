@@ -61,12 +61,19 @@ func TestHidden(t *testing.T) {
 	for _, good := range []string{
 		"می\u200cخواهم", "نامه\u200cای", "سَ\u200cم", "क्\u200dष", "क्\u200cष", "র\u200d্য", "ශ්\u200dර", "ᠠ\u180bᠡ",
 		"👨\u200d👩\u200d👧\u200d👦", "❤\ufe0f", "❤\ufe0f\u200d🔥", "👩🏽\u200d🚀", "👁\ufe0f\u200d🗨\ufe0f", "a\tb", "日本語 한국어 é",
+		"1\ufe0f\u20e3", "#\ufe0f\u20e3", "*\ufe0f\u20e3 0\ufe0f\u20e3", "1\u20e3", "☎\ufe0e", "≤\ufe0f", "‼\ufe0f", "⁉\ufe0f", "ℹ\ufe0f", "〰\ufe0f",
+		"葛\ufe00", "∩\ufe00", "\u1000\ufe00", "\ua85e\ufe0d", "葛\U000e0100", "葛\U000e01ef", "\u1810\u180b", "\u1820\u180f",
+		"PDF\u200cها", "می\u200c۱", "\u1780\u200c\u17b6", "\u1000\u200d\u1001", "\u0f40\u200d\u0f41", "👩🏽\u200d💻", "☎\u200d≤",
+		"\U00013000\U00013430\U00013001", "سَ\u200dم", "م\u0670\u200dم", "9\ufe0f\u20e3",
 	} {
 		expect(t, good)
 	}
 	for _, bad := range []string{
-		"a\u200cb", "a\u200db", "می\u200c", "\u200cمی", "می\u200c خ", "می\u200c\u200cخ", "می\u200ca", "می\u200cक",
-		"👩\u200d", "\u200d👩", "👩\u200cا", "👩\u200d\u200d👩", "👩\u200c👩", "a\u200d👩", "1\u200d2", "1\ufe0f", "❤\ufe0f\ufe0f",
+		"a\u200cb", "a\u200db", "می\u200c", "\u200cمی", "می\u200c خ", "می\u200c\u200cخ", "1\ufe0e\u20e3", "1\ufe0f", "#\ufe0f", "*\ufe0f a", "1\ufe0fa\u20e3", "1\ufe0f\ufe0f\u20e3",
+		"1\ufe0f\n\u20e3", "a\ufe0f\u20e3", "a\ufe0e", "ا\ufe0f", "€\ufe0f", "—\ufe0f", "あ\ufe00", "葛\ufe0f", "あ\U000e0100", "葛\ufe00\ufe00",
+		"a\u180b", "\u1820\u180b\u180b", "a\u200c1", "a\u200cé", "é\u200dé", "日\u200d本", "می\u200da", "م\u200c.", "👩\u200da", "1\u200d👩",
+		"\ufeffa", "a\n\ufeffb", "م\u0301\u200dم", "+\ufe0f", "+\u200d+", "<\ufe0e", "#\ufe0e\u20e3", "*\ufe0e",
+		"👩\u200d", "\u200d👩", "👩\u200cا", "👩\u200d\u200d👩", "👩\u200c👩", "a\u200d👩", "1\u200d2", "❤\ufe0f\ufe0f",
 		"م\n\u200cخ",
 	} {
 		expect(t, bad, CodeHidden)
