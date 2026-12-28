@@ -21,7 +21,7 @@ faults := profile.Check("profiles/code-reviewer")    // every fault
 
 ## The form of a layer
 
-A layer is a folder with two files, `profile.json` and `instructions.md`, and nothing else. There are two examples in [`testdata/profiles`](testdata/profiles): `code-reviewer` and `persian-editor`.
+A layer is a folder with the files `profile.json` and `instructions.md`, if you like `cases.json`, and nothing else. There are two examples in [`testdata/profiles`](testdata/profiles): `code-reviewer` and `persian-editor`.
 
 ```json
 { "schema": 1, "kind": "profile", "name": "code-reviewer",
@@ -29,7 +29,9 @@ A layer is a folder with two files, `profile.json` and `instructions.md`, and no
   "model": { "name": "large", "effort": "high",
              "by_agent": { "claude-code": { "model": "opus" } } },
   "limits": { "turns": 60, "minutes": 30, "model_calls": 300 },
-  "open": ["model.effort", "limits"] }
+  "open": ["model.effort", "limits"],
+  "skills": [{ "name": "review-checklist",
+               "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }] }
 ```
 
 | Key | `profile` | `base` | `person` |
@@ -42,15 +44,29 @@ A layer is a folder with two files, `profile.json` and `instructions.md`, and no
 | `model.by_agent`: from the id of a harness to its `model` and `effort` | optional | not allowed | not allowed |
 | `limits.turns`, `.minutes`, `.model_calls`: whole numbers from 1 to 1,000,000 | optional | not allowed | optional |
 | `open`: what a person may change: `model`, `model.effort`, `limits` | optional | not allowed | not allowed |
+| `skills` (at most 32), `plugins` (16), `apps` (16): what the agent brings, each with its `name` and `digest` | optional | optional | not allowed |
+| `default`: the name of the profile with which the people of a base start | not allowed | optional | not allowed |
+| `cases.json`: at most 64 KiB | optional | optional | not allowed |
 | `instructions.md` | required, at most 16 KiB | required, at most 16 KiB | optional, at most 4 KiB |
 
-A profile never decides a right. There is no key for a permission, a hook, a command, a server or a tool, and an unknown key refuses the folder.
+A profile never decides a right. There is no key for a permission, a hook, a command, a server or a tool, and an unknown key refuses the folder. The digests are read and checked for their form; nothing is fetched yet.
+
+`cases.json` holds cases that try the text against a model. Nothing runs them yet:
+
+```json
+{ "schema": 1,
+  "cases": [{ "name": "finds-the-leak", "prompt": "Review this change: ...",
+              "must": ["Close"], "must_not": ["looks good"], "runs": 3 }] }
+```
+
+There are at most 32 cases. A `prompt` has 1 to 4096 bytes and follows the rules for the instructions, but an `@` in it passes, since no harness reads it. `must` and `must_not` hold at most 8 texts of 1 to 256 characters each, and one of them is not empty. `runs` is 1 to 10, and 3 when it is not given.
 
 ## Why a folder is refused
 
 | Code | The reason |
 |---|---|
-| `profile_invalid` | A key that is unknown, missing, not allowed or has a wrong value; a missing file, a third file or a link in the folder |
+| `profile_invalid` | A key that is unknown, missing, not allowed or has a wrong value; a missing file, a file that does not belong there or a link in the folder |
+| `reserved_key` | One of the keys `knowledge`, `memory` and `role`, or a folder `knowledge` or `memory`: they are kept for later |
 | `text_too_long` | The text is over its bound. It is never cut |
 | `hidden_character` | A character that a reader does not see: a direction control, a tag, a zero width character, a control character, private use. U+200C and U+200D pass where a script or an emoji needs them |
 | `import_found` | A word that begins with `@`. Some harnesses read it as "put this file here". It passes in back quotes and in a block fenced with back quotes, if every reader agrees that it is code. A block fenced with `~~~` does not count: some harnesses know back quotes only. An address like `a@b.example` passes |

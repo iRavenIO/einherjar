@@ -2,6 +2,7 @@ package profile
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,7 +11,10 @@ import (
 	"testing"
 )
 
-const fixtures = "../testdata/profiles/"
+const (
+	fixtures = "../testdata/profiles/"
+	digest   = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+)
 
 func write(t testing.TB, name, head, instructions string) string {
 	t.Helper()
@@ -46,6 +50,9 @@ func TestReadGood(t *testing.T) {
 		Model:  Model{Name: "large", Effort: "high", ByAgent: map[string]AgentModel{"claude-code": {Model: "opus"}}},
 		Limits: Limits{Turns: 60, Minutes: 30, ModelCalls: 300},
 		Open:   []string{"model.effort", "limits"}, Instructions: string(text),
+		Skills: []Part{{"review-checklist", digest}},
+		Cases: []Case{{Name: "finds-the-leak", Must: []string{"Close"}, MustNot: []string{"looks good"}, Runs: 3,
+			Prompt: "Review this change:\n\nf, err := os.Open(name)\nif err != nil { return err }\nreturn read(f)"}},
 	}
 	if !reflect.DeepEqual(layer, want) {
 		t.Fatalf("have %+v, want %+v", layer, want)
@@ -74,6 +81,12 @@ func TestFixtures(t *testing.T) {
 		"unknown-key":              {CodeInvalid, 6, `"permissionMode"`},
 		"missing-file":             {CodeInvalid, 0, InstructionsFile},
 		"third-file":               {CodeInvalid, 0, `"run.sh"`},
+		"reserved-key":             {CodeReserved, 6, `"knowledge"`},
+		"reserved-folder":          {CodeReserved, 0, `"memory"`},
+		"bad-digest":               {CodeInvalid, 9, `"skills.digest"`},
+		"same-skill-twice":         {CodeInvalid, 12, `"checklist"`},
+		"case-without-answer":      {CodeInvalid, 4, `"cases.must"`},
+		"case-hidden-character":    {CodeHidden, 6, "U+202E"},
 		"code-reviewer":            {},
 		"persian-editor":           {},
 	}
@@ -103,15 +116,20 @@ func TestFixtures(t *testing.T) {
 }
 
 func TestKeysOfEachKind(t *testing.T) {
+	const part = `{"name":"p","digest":"` + digest + `"}`
 	values := map[string]string{
 		"name": `"x"`, "for": `"*"`, "description": `"d"`, "model": `{"name":"large","effort":"high"}`,
 		"limits": `{"turns":1,"minutes":1000000,"model_calls":3}`, "open": `["model","model.effort","limits"]`,
+		"skills": `[` + part + `]`, "plugins": `[` + part + `]`, "apps": `[` + part + `]`, "default": `"y"`,
 	}
 	const no, may, must = "no", "may", "must"
 	kinds := map[Kind]map[string]string{
-		KindProfile: {"name": must, "for": no, "description": must, "model": may, "limits": may, "open": may},
-		KindBase:    {"name": must, "for": no, "description": must, "model": no, "limits": no, "open": no},
-		KindPerson:  {"name": no, "for": must, "description": no, "model": may, "limits": may, "open": no},
+		KindProfile: {"name": must, "for": no, "description": must, "model": may, "limits": may, "open": may,
+			"skills": may, "plugins": may, "apps": may, "default": no},
+		KindBase: {"name": must, "for": no, "description": must, "model": no, "limits": no, "open": no,
+			"skills": may, "plugins": may, "apps": may, "default": may},
+		KindPerson: {"name": no, "for": must, "description": no, "model": may, "limits": may, "open": no,
+			"skills": no, "plugins": no, "apps": no, "default": no},
 	}
 	head := func(kind Kind, keys []string) string {
 		slices.Sort(keys)
@@ -137,10 +155,18 @@ func TestKeysOfEachKind(t *testing.T) {
 				t.Fatalf("%s: %v", kind, err)
 			}
 			has := func(key string) bool { return slices.Contains(keys, key) }
+			parts := func(key string) []Part {
+				if has(key) {
+					return []Part{{"p", digest}}
+				}
+				return nil
+			}
 			if layer.Kind != kind || (layer.Name == "x") != has("name") || (layer.For == "*") != has("for") ||
 				(layer.Description == "d") != has("description") || (layer.Model.Name == "large") != has("model") ||
 				(layer.Model.Effort == "high") != has("model") || (layer.Limits == Limits{1, 1000000, 3}) != has("limits") ||
-				(len(layer.Open) == 3) != has("open") {
+				(len(layer.Open) == 3) != has("open") || !slices.Equal(layer.Skills, parts("skills")) ||
+				!slices.Equal(layer.Plugins, parts("plugins")) || !slices.Equal(layer.Apps, parts("apps")) ||
+				(layer.Default == "y") != has("default") {
 				t.Errorf("%s with %v: have %+v", kind, keys, layer)
 			}
 		}
@@ -173,7 +199,7 @@ func TestHeadRefuses(t *testing.T) {
 		return `{"schema":1,"kind":"profile","name":"x","description":"d"` + more + `}`
 	}
 	for _, key := range []string{"permissionMode", "hooks", "mcpServers", "approval_policy", "sandbox_mode",
-		"allow_code_execution", "tools", "Name", "MODEL", "skills"} {
+		"allow_code_execution", "tools", "Name", "MODEL", "Skills"} {
 		one(t, with(`,"`+key+`":{"a":[1]}`), CodeInvalid, `"`+key+`"`)
 	}
 	for more, says := range map[string]string{
@@ -202,7 +228,7 @@ func TestHeadRefuses(t *testing.T) {
 		`,"model":{"name":"a\nb"}` + "": "line end",
 		`,"schema2":` + strings.Repeat("[", 200) + `1`:             "not JSON",
 		`,"` + "\\u001b[2J" + `":1,"schema":1`:                     "",
-		`,"model":{"name":"` + strings.Repeat("a", maxHead) + `"}`: "65536",
+		`,"model":{"name":"` + strings.Repeat("a", maxJSON) + `"}`: "65536",
 	} {
 		folder := write(t, "x", with(more), "Text.\n")
 		if _, err := Read(folder); err == nil || !strings.Contains(err.Error(), says) {
@@ -243,6 +269,14 @@ func TestCheckNamesEveryFault(t *testing.T) {
 		"instructions.md line_end 3", "instructions.md import_found 3"}
 	if !slices.Equal(have, want) {
 		t.Fatalf("have %q", have)
+	}
+}
+
+func TestLineEndInTheHead(t *testing.T) {
+	faults := Check(write(t, "x", `{"schema":1,"kind":"profile","name":"x","description":"a\n\u202eb"}`, "Text.\n"))
+	if len(faults) != 2 || faults[0].Code != CodeInvalid || faults[1].Code != CodeHidden ||
+		!strings.Contains(faults[1].Message, "U+000A") {
+		t.Fatalf("have %v", faults)
 	}
 }
 
@@ -294,6 +328,67 @@ func TestFolder(t *testing.T) {
 	}
 }
 
+func TestReservedInEachKind(t *testing.T) {
+	heads := map[Kind]string{
+		KindProfile: `{"schema":1,"kind":"profile","name":"x","description":"d"`,
+		KindBase:    `{"schema":1,"kind":"base","name":"x","description":"d"`,
+		KindPerson:  `{"schema":1,"kind":"person","for":"*"`,
+	}
+	for _, head := range heads {
+		for _, key := range []string{"knowledge", "memory", "role"} {
+			one(t, head+`,"`+key+`":null}`, CodeReserved, `"`+key+`"`)
+		}
+		for _, name := range []string{"knowledge", "memory"} {
+			folder := write(t, "x", head+"}", "Text.\n")
+			if err := os.Mkdir(filepath.Join(folder, name), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			faults := Check(folder)
+			if len(faults) != 1 || faults[0].Code != CodeReserved || !strings.Contains(faults[0].Message, name) {
+				t.Errorf("%s: %v", name, faults)
+			}
+		}
+	}
+}
+
+func TestParts(t *testing.T) {
+	for key, most := range map[string]int{"skills": 32, "plugins": 16, "apps": 16} {
+		list := func(count int) string {
+			var parts []string
+			for i := range count {
+				parts = append(parts, fmt.Sprintf(`{"name":"p-%d","digest":"%s"}`, i, digest))
+			}
+			return head(key, "["+strings.Join(parts, ",")+"]")
+		}
+		if faults := Check(write(t, "x", list(most), "Text.\n")); len(faults) > 0 {
+			t.Errorf("%d %s: %v", most, key, faults)
+		}
+		one(t, list(most+1), CodeInvalid, `"`+key+`"`)
+		for entry, says := range map[string]string{
+			`{"name":"p","digest":"` + digest + `"},{"digest":"` + digest + `","name":"p"}`: `"p" stands twice`,
+			`{"name":"p"}`:                           key + `.digest" is missing`,
+			`{"digest":"` + digest + `"}`:            key + `.name" is missing`,
+			`{"name":"P","digest":"` + digest + `"}`: key + `.name"`,
+			`{"name":"` + strings.Repeat("p", 65) + `","digest":"` + digest + `"}`: key + `.name"`,
+			`{"name":"p","digest":"` + digest[:len(digest)-1] + `"}`:               key + `.digest"`,
+			`{"name":"p","digest":"` + digest + `0"}`:                              key + `.digest"`,
+			`{"name":"p","digest":"` + digest[:len(digest)-1] + `F"}`:              key + `.digest"`,
+			`{"name":"p","digest":"sha512` + digest[6:] + `"}`:                     key + `.digest"`,
+			`{"name":"p","digest":null}`:                                           key + `.digest"`,
+			`{"name":"p","digest":"` + digest + `","path":"/"}`:                    key + `.path"`,
+			`"p"`: `"` + key + `"`,
+		} {
+			one(t, head(key, "["+entry+"]"), CodeInvalid, says)
+		}
+		one(t, head(key, `{}`), CodeInvalid, `"`+key+`"`)
+	}
+	one(t, `{"schema":1,"kind":"base","name":"x","description":"d","default":"Y"}`, CodeInvalid, `"default"`)
+}
+
+func head(key, value string) string {
+	return `{"schema":1,"kind":"profile","name":"x","description":"d","` + key + `":` + value + `}`
+}
+
 func FuzzRead(f *testing.F) {
 	for _, name := range []string{"code-reviewer", "persian-editor", "unknown-key", "fence-open"} {
 		head, err := os.ReadFile(fixtures + name + "/" + HeadFile)
@@ -304,12 +399,15 @@ func FuzzRead(f *testing.F) {
 		if err != nil {
 			f.Fatal(err)
 		}
-		f.Add(head, text)
+		f.Add(head, text, []byte(`{"schema":1,"cases":[{"name":"a","prompt":"b","must":["c"]}]}`))
 	}
-	f.Add([]byte(`{"schema":1,"kind":"person","for":"*"}`), []byte("- ```\n  @a\n  ```\n<!--\n`@b`\n"))
-	f.Fuzz(func(t *testing.T, head, text []byte) {
+	f.Add([]byte(`{"schema":1,"kind":"person","for":"*"}`), []byte("- ```\n  @a\n  ```\n<!--\n`@b`\n"), []byte{})
+	f.Fuzz(func(t *testing.T, head, text, cases []byte) {
 		folder := write(t, "x", string(head), "")
 		put(t, folder, InstructionsFile, string(text))
+		if len(cases) > 0 {
+			put(t, folder, CasesFile, string(cases))
+		}
 		layer, err := Read(folder)
 		faults := Check(folder)
 		if (err == nil) != (len(faults) == 0) || (err == nil) != (layer != nil) {
@@ -336,6 +434,9 @@ func TestNoFaultShowsAKey(t *testing.T) {
 			folders = append(folders, write(t, "x", head, "Text "+key+"\n"))
 		}
 	}
+	cased := write(t, "x", `{"schema":1,"kind":"base","name":"x","description":"d"}`, "Text.\n")
+	put(t, cased, CasesFile, `{"schema":1,"`+key+`":1,"cases":[{"name":"`+key+`","prompt":"`+key+`","must":["`+key+`"],"`+key+`":1}]}`)
+	folders = append(folders, cased)
 	third := write(t, "x", "{}", "")
 	put(t, third, key, "")
 	linked := write(t, "x", "{}", "")

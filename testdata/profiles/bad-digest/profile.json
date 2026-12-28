@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "kind": "profile",
+  "name": "bad-digest",
+  "description": "A profile with one fault.",
+  "skills": [
+    {
+      "name": "checklist",
+      "digest": "sha256:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
+    }
+  ]
+}

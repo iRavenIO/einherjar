@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "kind": "profile",
+  "name": "same-skill-twice",
+  "description": "A profile with one fault.",
+  "skills": [
+    {
+      "name": "checklist",
+      "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    {
+      "name": "checklist",
+      "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+  ]
+}

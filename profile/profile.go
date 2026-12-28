@@ -3,9 +3,6 @@
 package profile
 
 import (
-	"bytes"
-	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -19,10 +16,11 @@ import (
 	"unicode/utf8"
 )
 
-// The two files of a layer.
+// The files of a layer. The last one may be missing.
 const (
 	HeadFile         = "profile.json"
 	InstructionsFile = "instructions.md"
+	CasesFile        = "cases.json"
 )
 
 // The bounds in bytes. A base has the bound of a profile; all bases together have a smaller one, which the merge
@@ -30,7 +28,7 @@ const (
 const (
 	MaxInstructions       = 16 << 10
 	MaxPersonInstructions = 4 << 10
-	maxHead               = 64 << 10
+	maxJSON               = 64 << 10
 )
 
 // Kind says whose layer a folder holds.
@@ -58,7 +56,18 @@ type Layer struct {
 	Model        Model
 	Limits       Limits
 	Open         []string
+	Skills       []Part
+	Plugins      []Part
+	Apps         []Part
+	Default      string
 	Instructions string
+	Cases        []Case
+}
+
+// Part is a skill, a plugin or an app that the agent brings. This package checks its shape only.
+type Part struct {
+	Name   string
+	Digest string
 }
 
 type Model struct {
@@ -91,6 +100,7 @@ const (
 	CodeFenceOpen    = "fence_open"
 	CodeForgedHeader = "forged_header"
 	CodeKey          = "key_found"
+	CodeReserved     = "reserved_key"
 )
 
 // Fault is one reason to refuse a folder. File is empty for a fault of the folder, Line is 0 when there is none.
@@ -163,16 +173,18 @@ func load(folder string) (*Layer, []*Fault) {
 	files := map[string]bool{}
 	for _, entry := range entries {
 		name := entry.Name()
-		ours := name == HeadFile || name == InstructionsFile
+		ours := name == HeadFile || name == InstructionsFile || name == CasesFile
 		if ours {
 			files[name] = true
 		}
 		switch {
 		case entry.Type()&fs.ModeSymlink != 0:
 			faults = append(faults, fail("%s is a link", quote(name))...)
+		case entry.IsDir() && (name == "knowledge" || name == "memory"):
+			faults = append(faults, &Fault{Code: CodeReserved, Message: fmt.Sprintf("the folder %q is kept for later", name)})
 		case !ours:
-			faults = append(faults, fail("%s does not belong here: a layer has the files %s and %s only",
-				quote(name), HeadFile, InstructionsFile)...)
+			faults = append(faults, fail("%s does not belong here: a layer has the files %s, %s and %s only",
+				quote(name), HeadFile, InstructionsFile, CasesFile)...)
 		case !entry.Type().IsRegular():
 			faults = append(faults, fail("%s is not a file", name)...)
 		}
@@ -184,7 +196,7 @@ func load(folder string) (*Layer, []*Fault) {
 	layer := &Layer{}
 	if !files[HeadFile] {
 		faults = append(faults, fail("%s is missing", HeadFile)...)
-	} else if data, err := readFile(root, HeadFile, maxHead); err != nil {
+	} else if data, err := readFile(root, HeadFile, maxJSON); err != nil {
 		faults = append(faults, fail("%s cannot be read", HeadFile)...)
 	} else {
 		var found []*Fault
@@ -209,6 +221,19 @@ func load(folder string) (*Layer, []*Fault) {
 			faults = append(faults, &Fault{Code: CodeInvalid, File: InstructionsFile, Message: "the file holds no text"})
 		}
 	}
+
+	if !files[CasesFile] {
+		return layer, faults
+	}
+	if layer.Kind == KindPerson {
+		faults = append(faults, fail(`%s is not allowed in a layer of the kind "person"`, CasesFile)...)
+	} else if data, err := readFile(root, CasesFile, maxJSON); err != nil {
+		faults = append(faults, fail("%s cannot be read", CasesFile)...)
+	} else {
+		var found []*Fault
+		layer.Cases, found = parseCases(data)
+		faults = append(faults, found...)
+	}
 	return layer, faults
 }
 
@@ -232,112 +257,13 @@ func readFile(root *os.Root, name string, bound int) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(file, int64(bound)+1))
 }
 
-// node is one value of the head with the line it stands on. text is the decoded string or the number as written.
-type node struct {
-	kind    jsontext.Kind
-	line    int
-	text    string
-	members []member
-	items   []node
-}
-
-type member struct {
-	name  string
-	line  int
-	value node
-}
-
-type head struct {
-	data   []byte
-	faults []*Fault
-}
-
-func (h *head) fault(line int, code, format string, args ...any) {
-	h.faults = append(h.faults, &Fault{Code: code, File: HeadFile, Line: line, Message: fmt.Sprintf(format, args...)})
-}
-
-func (h *head) line(offset int64) int {
-	return 1 + bytes.Count(h.data[:min(offset, int64(len(h.data)))], []byte("\n"))
-}
-
 func parseHead(data []byte, folder string) (*Layer, []*Fault) {
-	h := &head{data: data}
+	h := &document{file: HeadFile, data: data}
 	layer := &Layer{}
-	if len(data) > maxHead {
-		h.fault(0, CodeInvalid, "the file is over %d bytes", maxHead)
-		return layer, h.faults
+	if top, ok := h.parse(); ok {
+		h.layer(top, layer, folder)
 	}
-	if at := invalidUTF8(data); at >= 0 {
-		h.fault(h.line(int64(at)), CodeNotUTF8, "the file is not UTF-8")
-		return layer, h.faults
-	}
-	decoder := jsontext.NewDecoder(bytes.NewReader(data))
-	top, err := h.value(decoder)
-	if err != nil {
-		message := "the file is not JSON"
-		if syntax, ok := errors.AsType[*jsontext.SyntacticError](err); ok && errors.Is(err, jsontext.ErrDuplicateName) {
-			message = fmt.Sprintf("the key %s stands twice", quote(syntax.JSONPointer.LastToken()))
-		}
-		h.fault(h.line(decoder.InputOffset()), CodeInvalid, "%s", message)
-		return layer, h.faults
-	}
-	if _, err := decoder.ReadToken(); err != io.EOF {
-		h.fault(h.line(decoder.InputOffset()), CodeInvalid, "something follows the first value")
-	}
-	h.layer(top, layer, folder)
 	return layer, h.faults
-}
-
-func (h *head) value(decoder *jsontext.Decoder) (node, error) {
-	token, err := decoder.ReadToken()
-	if err != nil {
-		return node{}, err
-	}
-	n := node{kind: token.Kind(), line: h.line(decoder.InputOffset())}
-	switch n.kind {
-	case '"':
-		n.text = token.String()
-		h.text(n.text, n.line)
-	case '0':
-		n.text = token.String()
-	case '{':
-		for decoder.PeekKind() != '}' {
-			key, err := decoder.ReadToken()
-			if err != nil {
-				return n, err
-			}
-			m := member{name: key.String(), line: h.line(decoder.InputOffset())}
-			h.text(m.name, m.line)
-			if m.value, err = h.value(decoder); err != nil {
-				return n, err
-			}
-			n.members = append(n.members, m)
-		}
-		_, err = decoder.ReadToken()
-	case '[':
-		for decoder.PeekKind() != ']' {
-			item, err := h.value(decoder)
-			if err != nil {
-				return n, err
-			}
-			n.items = append(n.items, item)
-		}
-		_, err = decoder.ReadToken()
-	}
-	return n, err
-}
-
-// text holds each string of the head to the rules for characters.
-func (h *head) text(s string, line int) {
-	if strings.ContainsFunc(s, isLineEnd) || strings.ContainsAny(s, "\n\t") {
-		h.fault(line, CodeInvalid, "a string holds a line end or a tab")
-	}
-	for _, f := range checkCharacters([]rune(s), line) {
-		if f.Code != CodeLineEnd {
-			f.File = HeadFile
-			h.faults = append(h.faults, f)
-		}
-	}
 }
 
 type need int
@@ -361,6 +287,10 @@ var needs = []struct {
 	{"model", optional, refused, optional},
 	{"limits", optional, refused, optional},
 	{"open", optional, refused, refused},
+	{"skills", optional, optional, refused},
+	{"plugins", optional, optional, refused},
+	{"apps", optional, optional, refused},
+	{"default", refused, optional, refused},
 }
 
 func needOf(key string, kind Kind) (need, bool) {
@@ -381,7 +311,7 @@ func needOf(key string, kind Kind) (need, bool) {
 	return refused, false
 }
 
-func (h *head) layer(top node, layer *Layer, folder string) {
+func (h *document) layer(top node, layer *Layer, folder string) {
 	if !h.isObject(top, top.line, "the file") {
 		return
 	}
@@ -398,6 +328,10 @@ func (h *head) layer(top node, layer *Layer, folder string) {
 		}
 	}
 	for _, m := range top.members {
+		if m.name == "knowledge" || m.name == "memory" || m.name == "role" {
+			h.fault(m.line, CodeReserved, "the key %q is kept for later", m.name)
+			continue
+		}
 		need, known := needOf(m.name, layer.Kind)
 		if !known {
 			h.unknown(m, "")
@@ -409,9 +343,7 @@ func (h *head) layer(top node, layer *Layer, folder string) {
 		}
 		switch m.name {
 		case "schema":
-			if m.value.kind != '0' || m.value.text != "1" {
-				h.fault(m.line, CodeInvalid, `the key "schema" must be 1`)
-			}
+			h.schema(m)
 		case "name":
 			layer.Name = h.name(m, "name")
 			if layer.Name != "" && layer.Name != folder {
@@ -435,43 +367,25 @@ func (h *head) layer(top node, layer *Layer, folder string) {
 			h.limits(m, layer)
 		case "open":
 			h.open(m, layer)
+		case "skills":
+			layer.Skills = h.parts(m, 32)
+		case "plugins":
+			layer.Plugins = h.parts(m, 16)
+		case "apps":
+			layer.Apps = h.parts(m, 16)
+		case "default":
+			layer.Default = h.name(m, "default")
 		}
 	}
 	for _, n := range needs {
 		if need, _ := needOf(n.key, layer.Kind); need == required && !given[n.key] ||
 			layer.Kind == "" && n.key == "kind" && !given[n.key] {
-			h.fault(top.line, CodeInvalid, "the key %q is missing", n.key)
+			h.missing(top.line, n.key)
 		}
 	}
 }
 
-func (h *head) unknown(m member, path string) {
-	h.fault(m.line, CodeInvalid, "the key %s is not known", quote(path+m.name))
-}
-
-func (h *head) isObject(n node, line int, what string) bool {
-	if n.kind != '{' {
-		h.fault(line, CodeInvalid, "%s must be an object", what)
-		return false
-	}
-	return true
-}
-
-var nameForm = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
-func isName(s string) bool {
-	return len(s) <= 64 && nameForm.MatchString(s)
-}
-
-func (h *head) name(m member, path string) string {
-	if m.value.kind != '"' || !isName(m.value.text) {
-		h.fault(m.line, CodeInvalid, "the key %q must be 1 to 64 of a-z, 0-9 and single hyphens", path)
-		return ""
-	}
-	return m.value.text
-}
-
-func (h *head) word(m member, path string) string {
+func (h *document) word(m member, path string) string {
 	length := utf8.RuneCountInString(m.value.text)
 	if m.value.kind != '"' || length < 1 || length > 64 || strings.ContainsFunc(m.value.text, unicode.IsSpace) {
 		h.fault(m.line, CodeInvalid, "the key %q must be 1 to 64 characters without a space", path)
@@ -480,7 +394,7 @@ func (h *head) word(m member, path string) string {
 	return m.value.text
 }
 
-func (h *head) model(m member, layer *Layer) {
+func (h *document) model(m member, layer *Layer) {
 	if !h.isObject(m.value, m.line, `the key "model"`) {
 		return
 	}
@@ -502,7 +416,7 @@ func (h *head) model(m member, layer *Layer) {
 	}
 }
 
-func (h *head) byAgent(m member, layer *Layer) {
+func (h *document) byAgent(m member, layer *Layer) {
 	if !h.isObject(m.value, m.line, `the key "model.by_agent"`) {
 		return
 	}
@@ -532,7 +446,7 @@ func (h *head) byAgent(m member, layer *Layer) {
 	}
 }
 
-func (h *head) limits(m member, layer *Layer) {
+func (h *document) limits(m member, layer *Layer) {
 	if !h.isObject(m.value, m.line, `the key "limits"`) {
 		return
 	}
@@ -558,7 +472,7 @@ func (h *head) limits(m member, layer *Layer) {
 	}
 }
 
-func (h *head) open(m member, layer *Layer) {
+func (h *document) open(m member, layer *Layer) {
 	if m.value.kind != '[' {
 		h.fault(m.line, CodeInvalid, `the key "open" must be a list`)
 		return
@@ -570,4 +484,39 @@ func (h *head) open(m member, layer *Layer) {
 		}
 		layer.Open = append(layer.Open, item.text)
 	}
+}
+
+var digestForm = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+func (h *document) parts(m member, most int) []Part {
+	var parts []Part
+	names := map[string]bool{}
+	for _, item := range h.list(m, m.name, most) {
+		if !h.isObject(item, item.line, fmt.Sprintf("an entry of %q", m.name)) {
+			continue
+		}
+		var part Part
+		given := map[string]bool{}
+		for _, key := range item.members {
+			given[key.name] = true
+			switch key.name {
+			case "name":
+				part.Name = h.uniqueName(key, m.name+".name", names)
+			case "digest":
+				part.Digest = key.value.text
+				if key.value.kind != '"' || !digestForm.MatchString(part.Digest) {
+					h.fault(key.line, CodeInvalid, "the key %q must be sha256: and 64 of 0-9 and a-f", m.name+".digest")
+				}
+			default:
+				h.unknown(key, m.name+".")
+			}
+		}
+		for _, key := range []string{"name", "digest"} {
+			if !given[key] {
+				h.missing(item.line, m.name+"."+key)
+			}
+		}
+		parts = append(parts, part)
+	}
+	return parts
 }

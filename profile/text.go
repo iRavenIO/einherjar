@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -34,9 +35,26 @@ func checkInstructions(data []byte, bound int) []*Fault {
 	if at := invalidUTF8(data); at >= 0 {
 		return []*Fault{fault(1+bytes.Count(data[:at], []byte("\n")), CodeNotUTF8, "the text is not UTF-8")}
 	}
-	var faults []*Fault
-	var marks markdown
 	text := string(data)
+	var faults []*Fault
+	for i, line := range strings.Split(text, "\n") {
+		faults = append(faults, checkCharacters([]rune(line), i+1)...)
+	}
+	faults = append(faults, checkBlocks(text)...)
+	slices.SortStableFunc(faults, func(a, b *Fault) int { return a.Line - b.Line })
+	for _, f := range faults {
+		f.File = InstructionsFile
+	}
+	return faults
+}
+
+// checkBlocks applies the rules for a text of many lines: forged headers, imports and blocks that stay open.
+func checkBlocks(text string) []*Fault {
+	var faults []*Fault
+	add := func(line int, code, message string) {
+		faults = append(faults, &Fault{Code: code, Line: line, Message: message})
+	}
+	var marks markdown
 	regions, open := quoteRegions(text)
 	start := 0
 	for i, line := range strings.Split(text, "\n") {
@@ -48,17 +66,13 @@ func checkInstructions(data []byte, bound int) []*Fault {
 			}
 		}
 		start += len(line) + 1
-		for _, f := range checkCharacters([]rune(line), number) {
-			f.File = InstructionsFile
-			faults = append(faults, f)
-		}
 		if strings.HasPrefix(strings.TrimLeftFunc(line, unicode.IsSpace), "=====") {
-			faults = append(faults, fault(number, CodeForgedHeader, "the line begins like the line above a layer"))
+			add(number, CodeForgedHeader, "the line begins like the line above a layer")
 		}
 		if marks.next(line, number) || hasImport(line, quoted) {
-			faults = append(faults, fault(number, CodeImport,
+			add(number, CodeImport,
 				"a word begins with @, which some harnesses read as the import of a file; put it in back quotes or in a "+
-					"fenced block of back quotes, with no open back quote, link or HTML before it"))
+					"fenced block of back quotes, with no open back quote, link or HTML before it")
 		}
 	}
 	line := marks.open()
@@ -66,9 +80,9 @@ func checkInstructions(data []byte, bound int) []*Fault {
 		line = 1 + strings.Count(text[:open], "\n")
 	}
 	if line > 0 {
-		faults = append(faults, fault(line, CodeFenceOpen,
+		add(line, CodeFenceOpen,
 			"back quotes, a fenced block, a block of HTML or the definition of a link are never closed, or readers of "+
-				"Markdown do not agree where they end; put each fence on a line of its own"))
+				"Markdown do not agree where they end; put each fence on a line of its own")
 	}
 	return faults
 }
