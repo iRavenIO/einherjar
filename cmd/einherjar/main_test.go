@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/iRavenIO/einherjar/profile"
+	"github.com/iRavenIO/einherjar/skills"
 )
 
 var program string
@@ -456,5 +457,154 @@ func TestNoControlCharacterReachesTheTerminal(t *testing.T) {
 	status, stdout, stderr := d.run("check")
 	if status != faulty || strings.Contains(stdout+stderr, "\x1b") || !strings.Contains(stderr, `a\x1b[31m`) {
 		t.Errorf("have %d, %q", status, stdout+stderr)
+	}
+}
+
+const (
+	zero      = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	skillText = "---\nname: checklist\ndescription: d\n%s---\nRead twice.\n"
+)
+
+// skilled is a desk with one skill, which a base and a profile name with a digest of zeros.
+func skilled(t *testing.T, head string) desk {
+	d := newDesk(t)
+	d.put(filepath.Join(d.repo, "skills/checklist/SKILL.md"), fmt.Sprintf(skillText, head))
+	d.put(filepath.Join(d.repo, "skills/checklist/scripts/run.sh"), "#!/bin/sh\necho one\n")
+	d.layer(filepath.Join(d.repo, "profiles/reviewer"),
+		`"kind":"profile", "name":"reviewer","description":"\u00e9", "skills" : [ {"digest": "`+zero+`" ,"name":"checklist"} ]`, agentText)
+	return d
+}
+
+func (d desk) head() string {
+	d.t.Helper()
+	data, err := os.ReadFile(filepath.Join(d.repo, "profiles/reviewer", profile.HeadFile))
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestPin(t *testing.T) {
+	d := skilled(t, "allowed-tools: Bash\nhooks: {Stop: [{hooks: [{command: ./done.sh}]}]}\n")
+	place := []string{"place", "reviewer", "--recipe", d.recipe("claude-code"), "--root", d.root}
+	for _, args := range [][]string{{"check"}, {"check", "profiles/reviewer"}, {"show", "reviewer"}, place} {
+		d.want(faulty, []string{"ref_unknown profiles/reviewer/profile.json: ", `"checklist"`, zero}, args...)
+	}
+	if have := d.files(); len(have) > 0 {
+		t.Errorf("have %q", have)
+	}
+
+	before := d.head()
+	path := filepath.Join(d.repo, "profiles/reviewer", profile.HeadFile)
+	if err := os.Chmod(path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	notes := []string{"Note on the skill checklist, SKILL.md: It lets these tools run without a question: Bash\n",
+		"Note on the skill checklist, SKILL.md: At the moment Stop, it runs the hook: "}
+	d.want(good, append(notes, "before "+zero), "pin", "reviewer")
+	skill, err := skills.Read(filepath.Join(d.repo, "skills/checklist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(before, zero, skill.Digest, 1); d.head() != want {
+		t.Errorf("have %s, want %s", d.head(), want)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o640 {
+		t.Errorf("have %v, %v", info.Mode(), err)
+	}
+	if entries, err := os.ReadDir(d.repo); err != nil || len(entries) != 2 {
+		t.Errorf("have %v, %v", entries, err)
+	}
+	d.want(good, append(notes, skill.Digest+", as before"), "pin", "reviewer")
+	d.want(good, []string{`"old": "` + skill.Digest, `"new": "` + skill.Digest, `"file": "SKILL.md"`}, "pin", "reviewer", "--json")
+	d.want(good, nil, "check")
+	d.want(good, nil, "check", "profiles/reviewer")
+	d.want(good, notes, "show", "reviewer")
+	d.want(good, []string{`"skill_notes"`, `"skill": "checklist"`}, "show", "reviewer", "--json")
+	d.want(good, nil, place...)
+
+	script := filepath.Join(d.repo, "skills/checklist/scripts/run.sh")
+	d.put(script, "#!/bin/sh\necho two\n")
+	for _, args := range [][]string{{"check"}, {"show", "reviewer"}, place} {
+		d.want(faulty, []string{"ref_unknown", skill.Digest}, args...)
+	}
+	pinned := d.head()
+	d.put(filepath.Join(d.repo, "skills/checklist/plugin.json"), "{}")
+	d.want(faulty, []string{"skill_invalid skills/checklist/plugin.json: not_a_skill_file"}, "pin", "reviewer")
+	d.want(faulty, []string{"skill_invalid skills/checklist/plugin.json: not_a_skill_file"}, "check")
+	if err := os.RemoveAll(filepath.Join(d.repo, "skills")); err != nil {
+		t.Fatal(err)
+	}
+	d.want(faulty, []string{"ref_unknown", `there is no skill "checklist"`}, "pin", "reviewer")
+	if err := os.Symlink(d.outside, filepath.Join(d.repo, "skills")); err != nil {
+		t.Fatal(err)
+	}
+	d.want(faulty, []string{"folder_is_link skills"}, "pin", "reviewer")
+	if d.head() != pinned {
+		t.Error("a refused skill changed the profile")
+	}
+}
+
+func TestPinWritesAllOrNothing(t *testing.T) {
+	d := skilled(t, "")
+	d.layer(filepath.Join(d.repo, "profiles/reviewer"), `"kind":"profile","name":"reviewer","description":"d",
+		"apps":[{"name":"checklist","digest":"`+zero+`"}],
+		"skills":[{"name":"checklist","digest":"`+zero+`"},{"name":"second","digest":"`+zero+`"}]`, agentText)
+	before := d.head()
+	d.want(faulty, []string{`"second"`}, "pin", "reviewer")
+	if d.head() != before {
+		t.Error("half of the skills were written")
+	}
+	d.put(filepath.Join(d.repo, "skills/second/SKILL.md"), "---\nname: second\ndescription: d\n---\n")
+	d.want(good, nil, "pin", "reviewer")
+	if have := d.head(); strings.Count(have, zero) != 1 || !strings.Contains(have, `"apps":[{"name":"checklist","digest":"`+zero) {
+		t.Errorf("have %s", have)
+	}
+	d.want(good, nil, "check")
+
+	d.layer(filepath.Join(d.repo, "bases/acme"),
+		`"kind":"base","name":"acme","description":"d","skills":[{"name":"checklist","digest":"`+zero+`"}]`, baseText)
+	d.want(faulty, []string{"ref_unknown bases/acme/profile.json"}, "check")
+	d.want(faulty, []string{"ref_unknown bases/acme/profile.json"}, "show", "reviewer")
+	d.want(wrongCall, nil, "pin")
+	d.want(faulty, []string{"not_found"}, "pin", "none")
+}
+
+func TestSkillCannotForgeALine(t *testing.T) {
+	d := skilled(t, "")
+	d.put(filepath.Join(d.repo, "skills/checklist/SKILL.md"), fmt.Sprintf(skillText, "")+"!`a\nchecklist: fine`\n")
+	want := `it runs the command: a\nchecklist: fine` + "\n"
+	d.want(good, []string{want}, "pin", "reviewer")
+	d.want(good, []string{want}, "show", "reviewer")
+
+	d.put(filepath.Join(d.repo, "skills/checklist/a\u009b2J\U000e0041.md"), "")
+	for _, args := range [][]string{{"check"}, {"check", "--json"}} {
+		_, stdout, stderr := d.run(args...)
+		if strings.ContainsAny(stdout+stderr, "\u009b\U000e0041") || !strings.Contains(stdout+stderr, `\u009b`) &&
+			!strings.Contains(stdout+stderr, `\x9b`) {
+			t.Errorf("%q prints %q", args, stdout+stderr)
+		}
+	}
+	var found []finding
+	_, stdout, _ := d.run("check", "--json")
+	if err := json.Unmarshal([]byte(stdout), &found); err != nil || len(found) != 1 || !strings.HasSuffix(found[0].File, "a\u009b2J\U000e0041.md") {
+		t.Errorf("have %+v, %v", found, err)
+	}
+}
+
+func TestSetDigests(t *testing.T) {
+	one := []pinned{{Name: "a", Old: "x", New: "y"}}
+	for head, want := range map[string]string{
+		`{"skills":[{"name":"a","digest":"x"}]}`:              `{"skills":[{"name":"a","digest":"y"}]}`,
+		`{"\u0073kills" : [ {"digest" : "\u0078" } ] }`:       `{"\u0073kills" : [ {"digest" : "y" } ] }`,
+		`{"apps":[{"digest":"x"}],"skills":[{"digest":"x"}]}`: `{"apps":[{"digest":"x"}],"skills":[{"digest":"y"}]}`,
+		`{"skills":[{"name":"a","digest":"other"}]}`:          "",
+		`{"skills":[]}`:             "",
+		`{"skills":[{"digest":"x"}`: "",
+	} {
+		have, err := setDigests([]byte(head), one)
+		if string(have) != want || (err == nil) != (want != "") {
+			t.Errorf("%s: have %s, %v", head, have, err)
+		}
 	}
 }

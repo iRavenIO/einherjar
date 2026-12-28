@@ -1,0 +1,351 @@
+{
+  "unicode": "17.0.0",
+  "archives": [
+    {
+      "file": "plain.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "digest": "sha256:323f4e2bab620af50e3c05c8998a6678e804f8d049b398f85b56942be86c8698"
+    },
+    {
+      "file": "other-order.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "digest": "sha256:323f4e2bab620af50e3c05c8998a6678e804f8d049b398f85b56942be86c8698"
+    },
+    {
+      "file": "plain.tar.gz",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "digest": "sha256:323f4e2bab620af50e3c05c8998a6678e804f8d049b398f85b56942be86c8698"
+    },
+    {
+      "file": "letters.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "digest": "sha256:41da9a73e24bb3d174b1f040db31a710a7acb0ade231db79ebacbad10f42a07e"
+    },
+    {
+      "file": "path-longest.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "digest": "sha256:7ef87311def7224bcfa1cbeddab8264ffdbb1945fc07a74360943cab79e07c01"
+    },
+    {
+      "file": "path-absolute.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_absolute",
+      "path": "/etc/passwd"
+    },
+    {
+      "file": "path-drive.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_absolute",
+      "path": "C:/x"
+    },
+    {
+      "file": "path-parent.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_part",
+      "path": "../x"
+    },
+    {
+      "file": "path-parent-inside.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_part",
+      "path": "a/../../x"
+    },
+    {
+      "file": "path-dot.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_part",
+      "path": "./x"
+    },
+    {
+      "file": "path-empty-part.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_part",
+      "path": "a//x"
+    },
+    {
+      "file": "path-dot-at-end.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_not_portable",
+      "path": "a./x"
+    },
+    {
+      "file": "path-space-at-end.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_not_portable",
+      "path": "a "
+    },
+    {
+      "file": "path-colon.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_not_portable",
+      "path": "ab:c"
+    },
+    {
+      "file": "path-device.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_not_portable",
+      "path": "docs/aux.md"
+    },
+    {
+      "file": "path-short-name.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_not_portable",
+      "path": "LONGNA~1.MD"
+    },
+    {
+      "file": "path-line-feed.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_control",
+      "path": "a\n0000000000000000000000000000000000000000000000000000000000000000  b"
+    },
+    {
+      "file": "path-control-c1.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_control",
+      "path": "a\u0085b"
+    },
+    {
+      "file": "path-line-separator.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_control",
+      "path": "a\u2028b"
+    },
+    {
+      "file": "path-backslash.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_backslash",
+      "path": "a\\b"
+    },
+    {
+      "file": "path-not-nfc.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_not_nfc",
+      "path": "e\u0301.md"
+    },
+    {
+      "file": "path-not-utf8.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_not_utf8",
+      "path": "a\ufffdb"
+    },
+    {
+      "file": "path-too-long.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_too_long",
+      "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "file": "folder-parent.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_part",
+      "path": "../x"
+    },
+    {
+      "file": "equal-twice.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "paths_equal",
+      "path": "a"
+    },
+    {
+      "file": "equal-case.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "paths_equal",
+      "path": "Readme.md"
+    },
+    {
+      "file": "equal-full-folding.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "paths_equal",
+      "path": "stra\u00dfe"
+    },
+    {
+      "file": "equal-compatible.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "paths_equal",
+      "path": "\ufb01le"
+    },
+    {
+      "file": "path-angstrom.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_not_nfc",
+      "path": "\u212bk"
+    },
+    {
+      "file": "equal-marks.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "paths_equal",
+      "path": "\u1fb3\u0323"
+    },
+    {
+      "file": "equal-folders.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "paths_equal",
+      "path": "docs/b"
+    },
+    {
+      "file": "file-is-folder.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "path_is_folder",
+      "path": "a/b"
+    },
+    {
+      "file": "link-symbolic.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "not_plain_file",
+      "path": "x"
+    },
+    {
+      "file": "link-hard.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "not_plain_file",
+      "path": "x"
+    },
+    {
+      "file": "device-character.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "not_plain_file",
+      "path": "x"
+    },
+    {
+      "file": "device-block.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "not_plain_file",
+      "path": "x"
+    },
+    {
+      "file": "pipe.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "not_plain_file",
+      "path": "x"
+    },
+    {
+      "file": "sparse.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "not_plain_file",
+      "path": "data"
+    },
+    {
+      "file": "program.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "runs_no_script",
+      "path": "tool"
+    },
+    {
+      "file": "empty.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "empty"
+    },
+    {
+      "file": "empty-folder-only.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "empty"
+    },
+    {
+      "file": "too-many-files.tar",
+      "max_files": 4,
+      "max_bytes": 16777216,
+      "rule": "too_many_files",
+      "path": "file-3"
+    },
+    {
+      "file": "too-many-bytes.tar",
+      "max_files": 512,
+      "max_bytes": 4096,
+      "rule": "too_many_bytes",
+      "path": "data"
+    },
+    {
+      "file": "grows.tar.gz",
+      "max_files": 512,
+      "max_bytes": 1048576,
+      "rule": "too_many_bytes",
+      "path": "data"
+    },
+    {
+      "file": "cut.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "archive_broken"
+    },
+    {
+      "file": "second-archive-behind.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "archive_broken"
+    },
+    {
+      "file": "not-an-archive.tar",
+      "max_files": 512,
+      "max_bytes": 16777216,
+      "rule": "archive_broken"
+    }
+  ],
+  "folders": [
+    {
+      "folder": "plain",
+      "digest": "sha256:323f4e2bab620af50e3c05c8998a6678e804f8d049b398f85b56942be86c8698"
+    },
+    {
+      "folder": "changed",
+      "digest": "sha256:323f4e2bab620af50e3c05c8998a6678e804f8d049b398f85b56942be86c8698",
+      "rule": "digest_differs"
+    },
+    {
+      "folder": "missing",
+      "digest": "sha256:323f4e2bab620af50e3c05c8998a6678e804f8d049b398f85b56942be86c8698",
+      "rule": "digest_differs"
+    },
+    {
+      "folder": "added",
+      "digest": "sha256:323f4e2bab620af50e3c05c8998a6678e804f8d049b398f85b56942be86c8698",
+      "rule": "digest_differs"
+    },
+    {
+      "folder": "link",
+      "digest": "sha256:323f4e2bab620af50e3c05c8998a6678e804f8d049b398f85b56942be86c8698",
+      "rule": "not_plain_file",
+      "path": "references/more.md"
+    }
+  ]
+}

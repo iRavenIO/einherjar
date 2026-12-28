@@ -12,17 +12,21 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
+
+	"github.com/iRavenIO/einherjar/skills"
 )
 
 const usage = `Usage:
   einherjar init <name> [--from <folder>]
   einherjar check [<folder>]
+  einherjar pin <name>
   einherjar show <name>
   einherjar diff <name> --against <folder>
   einherjar place <name> --recipe <file> [--root <folder> | --out <folder>]
 
 Every command takes:
-  --repository <folder>  where profiles/ and bases/ lie (default: the current folder)
+  --repository <folder>  where profiles/, bases/ and skills/ lie (default: the current folder)
   --json                 print for programs
 show, diff and place take:
   --no-person            leave the person's own layer out
@@ -44,6 +48,7 @@ type call struct {
 	noPerson   bool
 	args       []string
 	out, err   io.Writer
+	read       map[string]*skills.Skill // the skills that were read, by name
 }
 
 // wrong is an error of the caller, not of a profile.
@@ -63,6 +68,7 @@ func run(args []string, out, err io.Writer) int {
 	name, rest := args[0], args[1:]
 	command, known := map[string]func(*call, *flag.FlagSet) func() error{
 		"init": initCommand, "check": checkCommand, "show": showCommand, "diff": diffCommand, "place": placeCommand,
+		"pin": pinCommand,
 	}[name]
 	if !known {
 		if name == "help" || name == "-h" || name == "--help" {
@@ -152,10 +158,22 @@ func (c *call) finish(err error) int {
 }
 
 func (c *call) printJSON(value any) error {
-	if err := json.MarshalWrite(c.out, value, jsontext.WithIndent("  ")); err != nil {
+	data, err := json.Marshal(value, jsontext.WithIndent("  "))
+	if err != nil {
 		return err
 	}
-	_, err := fmt.Fprintln(c.out)
+	// Beside line feeds between the values, such characters stand in texts only, where JSON can escape them.
+	var out strings.Builder
+	for _, r := range string(data) {
+		if r == '\n' || unicode.IsPrint(r) {
+			out.WriteRune(r)
+			continue
+		}
+		for _, unit := range utf16.Encode([]rune{r}) {
+			fmt.Fprintf(&out, `\u%04x`, unit)
+		}
+	}
+	_, err = fmt.Fprintln(c.out, out.String())
 	return err
 }
 

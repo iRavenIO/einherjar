@@ -21,6 +21,13 @@ func checkCommand(c *call, _ *flag.FlagSet) func() error {
 			}
 		case 1:
 			found = inFolder(c.args[0], profile.Check(c.args[0])...)
+			if layer, err := profile.Read(c.args[0]); err == nil && len(found) == 0 {
+				if _, err := c.checkSkills(c.args[0], layer.Skills); errors.As(err, &found) {
+					break
+				} else if err != nil {
+					return err
+				}
+			}
 		default:
 			return wrong{"give one folder, or none for all profiles and bases"}
 		}
@@ -54,8 +61,17 @@ func (c *call) checkAll() (findings, int, error) {
 				found = append(found, faults...)
 			} else if err != nil {
 				return nil, 0, err
-			} else if layer.Kind == profile.KindBase {
-				bases = append(bases, layer)
+			} else {
+				if _, err := c.checkSkills(folder, layer.Skills); err != nil {
+					faults, ok := errors.AsType[findings](err)
+					if !ok {
+						return nil, 0, err
+					}
+					found = append(found, faults...)
+				}
+				if layer.Kind == profile.KindBase {
+					bases = append(bases, layer)
+				}
 			}
 		}
 	}

@@ -157,6 +157,20 @@ func isHidden(line []rune, i int) bool {
 		unicode.Other_Default_Ignorable_Code_Point)
 }
 
+// FindHidden returns the first character of a text that a reader does not see, and its line. The line is 0 when there is none.
+func FindHidden(text string) (line int, hidden rune) {
+	for one := range strings.SplitSeq(text, "\n") {
+		line++
+		runes := []rune(one)
+		for i := range runes {
+			if isHidden(runes, i) {
+				return line, runes[i]
+			}
+		}
+	}
+	return 0, 0
+}
+
 // joinsLetters looks past the marks on the letter before i. The letter after it may begin with a sign of its own
 // script, as in Bengali.
 func joinsLetters(line []rune, i int) bool {

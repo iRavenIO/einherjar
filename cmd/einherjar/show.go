@@ -14,7 +14,8 @@ const leftOut = "The person's layer was left out."
 // shown is the merged profile for programs.
 type shown struct {
 	*layers.Merged `json:",inline"`
-	PersonLeftOut  bool `json:"person_left_out"`
+	PersonLeftOut  bool        `json:"person_left_out"`
+	SkillNotes     []skillNote `json:"skill_notes,omitempty"`
 }
 
 func showCommand(c *call, flags *flag.FlagSet) func() error {
@@ -32,8 +33,12 @@ func showCommand(c *call, flags *flag.FlagSet) func() error {
 		if err != nil {
 			return err
 		}
+		notes, err := c.mergedSkills(merged)
+		if err != nil {
+			return err
+		}
 		if c.json {
-			return c.printJSON(shown{merged, c.noPerson})
+			return c.printJSON(shown{merged, c.noPerson, notes})
 		}
 		for _, v := range values(merged) {
 			c.printf("%-20s %s  (%s)\n", v.key, v.value, v.source)
@@ -41,6 +46,9 @@ func showCommand(c *call, flags *flag.FlagSet) func() error {
 		c.printf("%-20s %d bytes\n", "size", merged.Bytes)
 		if c.noPerson {
 			c.printf("%s\n", leftOut)
+		}
+		for _, note := range notes {
+			c.printf("%s\n", note)
 		}
 		c.printf("\n%s", merged.Text)
 		return nil
