@@ -66,8 +66,8 @@ type Layer struct {
 
 // Part is a skill, a plugin or an app that the agent brings. This package checks its shape only.
 type Part struct {
-	Name   string
-	Digest string
+	Name   string `json:"name"`
+	Digest string `json:"digest"`
 }
 
 type Model struct {
@@ -78,8 +78,8 @@ type Model struct {
 
 // AgentModel is the model for one harness.
 type AgentModel struct {
-	Model  string
-	Effort string
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
 }
 
 type Limits struct {

@@ -1,0 +1,60 @@
+{
+  "about": "The texts of the base, the profile and the person are joined in this order.",
+  "bases": [
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "acme",
+        "description": "Standing instructions."
+      },
+      "instructions": "Never paste customer data.\n"
+    }
+  ],
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change."
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*"
+    },
+    "instructions": "Answer in German.\n"
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== base acme =====\n\nNever paste customer data.\n\n===== profile code-reviewer =====\n\nReview the diff.\n\n===== person =====\n\nAnswer in German.\n",
+    "bytes": 142,
+    "blocks": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "acme"
+        },
+        "text": "Never paste customer data.\n"
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      },
+      {
+        "source": {
+          "kind": "person"
+        },
+        "text": "Answer in German.\n"
+      }
+    ],
+    "model": {},
+    "limits": {}
+  }
+}

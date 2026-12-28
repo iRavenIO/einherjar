@@ -1,0 +1,36 @@
+{
+  "about": "A layer without text adds no header.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change."
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*"
+    },
+    "instructions": " \n\n"
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== profile code-reviewer =====\n\nReview the diff.\n",
+    "bytes": 52,
+    "blocks": [
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      }
+    ],
+    "model": {},
+    "limits": {}
+  }
+}

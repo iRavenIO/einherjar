@@ -1,0 +1,55 @@
+{
+  "about": "Each limit names its layer.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "limits": {
+        "turns": 60,
+        "minutes": 30,
+        "model_calls": 300
+      }
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== profile code-reviewer =====\n\nReview the diff.\n",
+    "bytes": 52,
+    "blocks": [
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      }
+    ],
+    "model": {},
+    "limits": {
+      "turns": {
+        "value": 60,
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        }
+      },
+      "minutes": {
+        "value": 30,
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        }
+      },
+      "model_calls": {
+        "value": 300,
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        }
+      }
+    }
+  }
+}

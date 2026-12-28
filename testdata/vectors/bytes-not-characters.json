@@ -1,0 +1,42 @@
+{
+  "about": "The size counts bytes in UTF-8, not characters.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change."
+    },
+    "instructions": "همیشه نام پرونده را بنویس.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*"
+    },
+    "instructions": "Antworte auf Persisch: می‌خواهم 👩‍🚀.\n"
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== profile code-reviewer =====\n\nهمیشه نام پرونده را بنویس.\n\n===== person =====\n\nAntworte auf Persisch: می‌خواهم 👩‍🚀.\n",
+    "bytes": 158,
+    "blocks": [
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "همیشه نام پرونده را بنویس.\n"
+      },
+      {
+        "source": {
+          "kind": "person"
+        },
+        "text": "Antworte auf Persisch: می‌خواهم 👩‍🚀.\n"
+      }
+    ],
+    "model": {},
+    "limits": {}
+  }
+}

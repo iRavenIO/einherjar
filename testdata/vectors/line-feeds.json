@@ -1,0 +1,60 @@
+{
+  "about": "Empty lines around a text do not count, those inside it do.",
+  "bases": [
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "acme",
+        "description": "Standing instructions."
+      },
+      "instructions": "Never paste customer data."
+    }
+  ],
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change."
+    },
+    "instructions": "\n\nReview the diff.\n\nThen stop.\n\n\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*"
+    },
+    "instructions": "\n    Answer in German."
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== base acme =====\n\nNever paste customer data.\n\n===== profile code-reviewer =====\n\nReview the diff.\n\nThen stop.\n\n===== person =====\n\n    Answer in German.\n",
+    "bytes": 158,
+    "blocks": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "acme"
+        },
+        "text": "Never paste customer data.\n"
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n\nThen stop.\n"
+      },
+      {
+        "source": {
+          "kind": "person"
+        },
+        "text": "    Answer in German.\n"
+      }
+    ],
+    "model": {},
+    "limits": {}
+  }
+}

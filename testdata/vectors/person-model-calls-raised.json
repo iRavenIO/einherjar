@@ -1,0 +1,34 @@
+{
+  "about": "A person cannot raise the calls of the model.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "limits": {
+        "turns": 60,
+        "minutes": 30,
+        "model_calls": 300
+      },
+      "open": [
+        "limits"
+      ]
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*",
+      "limits": {
+        "model_calls": 301
+      }
+    }
+  },
+  "fault": {
+    "code": "limit_raised",
+    "key": "limits.model_calls"
+  }
+}

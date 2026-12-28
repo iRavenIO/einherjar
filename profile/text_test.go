@@ -129,7 +129,7 @@ func TestFence(t *testing.T) {
 }
 
 func TestForgedHeaderAndKey(t *testing.T) {
-	for _, bad := range []string{"=====", "===== base acme =====", "a\n  ======", "```\n===== person =====\n```"} {
+	for _, bad := range []string{"=====", "===== base acme =====", "===== knowledge a =====", "===== memory a =====", "a\n  ======", "```\n===== person =====\n```"} {
 		expect(t, bad, CodeForgedHeader)
 	}
 	expect(t, "==== a\na =====")

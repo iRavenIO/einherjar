@@ -1,0 +1,94 @@
+{
+  "about": "Bases are sorted by the bytes of their names.",
+  "bases": [
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "b",
+        "description": "Standing instructions."
+      },
+      "instructions": "Two.\n"
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "a-b",
+        "description": "Standing instructions."
+      },
+      "instructions": "One b.\n"
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "a",
+        "description": "Standing instructions."
+      },
+      "instructions": "One.\n"
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "a1",
+        "description": "Standing instructions."
+      },
+      "instructions": "One 1.\n"
+    }
+  ],
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change."
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== base a =====\n\nOne.\n\n===== base a-b =====\n\nOne b.\n\n===== base a1 =====\n\nOne 1.\n\n===== base b =====\n\nTwo.\n\n===== profile code-reviewer =====\n\nReview the diff.\n",
+    "bytes": 163,
+    "blocks": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "a"
+        },
+        "text": "One.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "a-b"
+        },
+        "text": "One b.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "a1"
+        },
+        "text": "One 1.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "b"
+        },
+        "text": "Two.\n"
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      }
+    ],
+    "model": {},
+    "limits": {}
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "about": "Skills, plugins, apps, the default and the cases are carried as each layer gives them.",
+  "bases": [
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "tools",
+        "description": "Standing instructions.",
+        "skills": [
+          {
+            "name": "style",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          {
+            "name": "checklist",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ],
+        "plugins": [
+          {
+            "name": "linter",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      },
+      "instructions": "Write tests.\n"
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "acme",
+        "description": "Standing instructions.",
+        "default": "code-reviewer"
+      },
+      "instructions": "Never paste customer data.\n",
+      "cases": {
+        "schema": 1,
+        "cases": [
+          {
+            "name": "data",
+            "prompt": "Paste the list.",
+            "must_not": [
+              "@example.com"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "plain",
+        "description": "Standing instructions."
+      },
+      "instructions": "Be brief.\n"
+    }
+  ],
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "skills": [
+        {
+          "name": "checklist",
+          "digest": "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        }
+      ],
+      "apps": [
+        {
+          "name": "board",
+          "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        }
+      ]
+    },
+    "instructions": "Review the diff.\n",
+    "cases": {
+      "schema": 1,
+      "cases": [
+        {
+          "name": "leak",
+          "prompt": "Review this.",
+          "must": [
+            "Close"
+          ],
+          "runs": 5
+        }
+      ]
+    }
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*"
+    },
+    "instructions": "Answer in German.\n"
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== base acme =====\n\nNever paste customer data.\n\n===== base plain =====\n\nBe brief.\n\n===== base tools =====\n\nWrite tests.\n\n===== profile code-reviewer =====\n\nReview the diff.\n\n===== person =====\n\nAnswer in German.\n",
+    "bytes": 215,
+    "blocks": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "acme"
+        },
+        "text": "Never paste customer data.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "plain"
+        },
+        "text": "Be brief.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "tools"
+        },
+        "text": "Write tests.\n"
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      },
+      {
+        "source": {
+          "kind": "person"
+        },
+        "text": "Answer in German.\n"
+      }
+    ],
+    "model": {},
+    "limits": {},
+    "brings": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "acme"
+        },
+        "default": "code-reviewer",
+        "cases": [
+          {
+            "name": "data",
+            "prompt": "Paste the list.",
+            "must_not": [
+              "@example.com"
+            ],
+            "runs": 3
+          }
+        ]
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "tools"
+        },
+        "skills": [
+          {
+            "name": "style",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          },
+          {
+            "name": "checklist",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ],
+        "plugins": [
+          {
+            "name": "linter",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "skills": [
+          {
+            "name": "checklist",
+            "digest": "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+          }
+        ],
+        "apps": [
+          {
+            "name": "board",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ],
+        "cases": [
+          {
+            "name": "leak",
+            "prompt": "Review this.",
+            "must": [
+              "Close"
+            ],
+            "runs": 5
+          }
+        ]
+      }
+    ]
+  }
+}
