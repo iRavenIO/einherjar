@@ -20,10 +20,24 @@ import (
 //go:embed page.html
 var pageText string
 
-var pageForm = template.Must(template.New("page").Parse(pageText))
+var pageForm = template.Must(template.New("page").Funcs(template.FuncMap{"one": printable, "text": shownText}).Parse(pageText))
 
 // pageStart is how each page begins. So a page takes the place of an earlier one and of no other file.
 const pageStart = "<!doctype html>\n<!-- einherjar show -->\n"
+
+// shownText is a text of several lines with each character that is not seen shown by its number. The two joiners stay, since
+// Persian and other scripts are written with them.
+func shownText(s string) string {
+	var out strings.Builder
+	for _, r := range s {
+		if strings.ContainsRune("\n\t\u200c\u200d", r) {
+			out.WriteRune(r)
+		} else {
+			out.WriteString(printable(string(r)))
+		}
+	}
+	return out.String()
+}
 
 const codeExists = "target_exists"
 

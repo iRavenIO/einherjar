@@ -1,39 +1,39 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width">
-<title>{{.Name}}</title>
+<title>{{one .Name}}</title>
 <style>
 :root { color-scheme: light dark }
 body { font: 1rem/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem }
 table { border-collapse: collapse; width: 100% }
 th, td { text-align: start; vertical-align: top; padding: .4rem .8rem .4rem 0; border-bottom: 1px solid #8886; overflow-wrap: anywhere }
-td:first-child { white-space: nowrap }
+td:first-child { min-width: 10rem }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid #8886 }
 .digest { font-family: ui-monospace, monospace; font-size: .85rem; overflow-wrap: anywhere }
 </style>
 </head>
 <body>
-<h1>What the agent {{.Name}} gets</h1>
-{{with .Chosen}}<p>{{.}}</p>
+<h1>What the agent <bdi>{{one .Name}}</bdi> gets</h1>
+{{with .Chosen}}<p><bdi>{{one .}}</bdi></p>
 {{end}}{{with .PersonLeftOut}}<p><strong>{{.}}</strong></p>
 {{end}}<h2>Its parts</h2>
 <table>
 <tr><th scope="col">Part</th><th scope="col">Value</th><th scope="col">Layer</th></tr>
-{{range .Values}}<tr><td>{{.Key}}</td><td>{{.Value}}</td><td>{{.Source}}</td></tr>
+{{range .Values}}<tr><td><bdi>{{one .Key}}</bdi></td><td><bdi>{{one .Value}}</bdi></td><td><bdi>{{one .Source}}</bdi></td></tr>
 {{end}}<tr><td>size</td><td>{{.Size}} bytes</td><td></td></tr>
 </table>
 {{if .Skills}}<h2>What its skills do beside giving a text</h2>
-{{range $one := .Skills}}{{range .Facts.Found}}<p>The skill {{$one.Skill}} {{.Sentence}}{{if or (eq .Name "scripts") (eq .Name "binary_files")}}{{$.NotRead}}{{end}}:</p>
+{{range $one := .Skills}}{{range .Facts.Found}}<p>The skill <bdi>{{one $one.Skill}}</bdi> {{.Sentence}}{{if or (eq .Name "scripts") (eq .Name "binary_files")}}{{$.NotRead}}{{end}}:</p>
 <ul>
-{{range .Details}}<li><code>{{.}}</code></li>
+{{range .Details}}<li><code><bdi>{{one .}}</bdi></code></li>
 {{end}}</ul>
 {{end}}{{end}}{{end}}<h2>Its layers, in the order in which the agent reads them</h2>
-{{range .Layers}}<h3>===== {{.Source}} =====</h3>
-<p class="digest">{{.Digest}}</p>
+{{range .Layers}}<h3>===== <bdi>{{one .Source.String}}</bdi> =====</h3>
+<p class="digest">{{one .Digest}}</p>
 {{if .Text}}<pre dir="auto">
-{{.Text}}</pre>
+{{text .Text}}</pre>
 {{else}}<p>This layer has no text.</p>
 {{end}}{{end}}</body>
 </html>
