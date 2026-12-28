@@ -171,13 +171,13 @@ func TestWriteRefuses(t *testing.T) {
 			m.must("a", guide, "a")
 			files := m.list()
 			files = append(files, written{Path: m.root + "/etc/./h/GUIDE.md", SHA256: files[0].SHA256, Profile: "a"})
-			if err := writeList(m.state, files); err != nil {
+			if err := writeList(m.state, files, func(string) {}); err != nil {
 				m.t.Fatal(err)
 			}
 		}, "", CodeList},
 		"a list with the same path twice": {func(m machine) {
 			m.must("a", guide, "a")
-			if err := writeList(m.state, append(m.list(), m.list()...)); err != nil {
+			if err := writeList(m.state, append(m.list(), m.list()...), func(string) {}); err != nil {
 				m.t.Fatal(err)
 			}
 		}, "", CodeList},
@@ -228,7 +228,7 @@ func TestStopInBetween(t *testing.T) {
 	m.must("a", "/GUIDE.md", "old")
 	files := m.list()
 	files[0].Before, files[0].SHA256 = files[0].SHA256, digest([]byte("new"))
-	if err := writeList(m.state, files); err != nil {
+	if err := writeList(m.state, files, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	m.must("b", "/GUIDE.md", "later")

@@ -383,7 +383,7 @@ func TestFilesWithTheFormOfATemporaryName(t *testing.T) {
 		t.Errorf("have %v", err)
 	}
 	list := append(m.list(), written{Path: filepath.Join(m.root, skillsAt, "mine"), Temporary: true})
-	if err := writeList(m.state, list); err != nil {
+	if err := writeList(m.state, list, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	if err := Write(planOf(t, "a", one), m.root, m.state); code(err) != CodeList {

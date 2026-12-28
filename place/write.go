@@ -45,7 +45,7 @@ const (
 // Write writes the plan on a person's own machine. The paths of the plan are resolved below root, and ~ is the
 // person's home below root. state is the file with the list of what Write wrote. Files that the list names for
 // another profile are removed, and so are the files of an earlier skill of this one. A *Fault means that no file of
-// the plan was written and none was removed.
+// the plan was written and none was removed. While another call writes with the same list, Write waits up to 10 seconds.
 func Write(plan *Planned, root, state string) error {
 	return plain(write(plan, root, state, func(string) {}))
 }
@@ -74,6 +74,11 @@ type writer struct {
 
 // write calls at before each step. A test stops there, as a machine does that goes off.
 func write(plan *Planned, root, state string, at func(step string)) error {
+	free, err := lock(state)
+	if err != nil {
+		return err
+	}
+	defer free()
 	w := &writer{state: state, profile: plan.Profile, text: []byte(plan.Text)}
 	if err := w.check(plan, root); err != nil {
 		return err
@@ -210,7 +215,7 @@ func (w *writer) run(at func(string)) error {
 	// The list names each temporary file before it is made, so the next call removes what this one leaves.
 	before := slices.Concat(w.keep, w.remove, w.old, w.known)
 	at("list")
-	if err := writeList(w.state, slices.Concat(before, w.temporaries())); err != nil {
+	if err := writeList(w.state, slices.Concat(before, w.temporaries()), at); err != nil {
 		return err
 	}
 	at("prepare")
@@ -242,7 +247,7 @@ func (w *writer) run(at func(string)) error {
 	// From here on the list names every file that this command wrote or is about to write, with the old bytes and the
 	// new ones. So a stop at any place leaves files that the next call knows as its own.
 	entries := w.entries()
-	if err := writeList(w.state, slices.Concat(w.keep, w.remove, w.withoutNew(entries), entries, w.temporaries())); err != nil {
+	if err := writeList(w.state, slices.Concat(w.keep, w.remove, w.withoutNew(entries), entries, w.temporaries()), at); err != nil {
 		return err
 	}
 	w.committed = true
@@ -278,7 +283,7 @@ func (w *writer) run(at func(string)) error {
 	for i := range entries {
 		entries[i].Before = ""
 	}
-	return writeList(w.state, slices.Concat(w.keep, entries))
+	return writeList(w.state, slices.Concat(w.keep, entries), at)
 }
 
 // undo removes what the call made and did not put in its place.
@@ -289,7 +294,7 @@ func (w *writer) undo() {
 	}
 	removeFolders(w.base, w.made)
 	if _, err := os.Lstat(w.state); err == nil && clean && !w.committed {
-		writeList(w.state, w.listed)
+		writeList(w.state, w.listed, func(string) {})
 	}
 }
 
@@ -581,7 +586,7 @@ func readList(state string) (*list, error) {
 	return known, nil
 }
 
-func writeList(state string, files []written) error {
+func writeList(state string, files []written, at func(step string)) error {
 	data, err := json.Marshal(list{listSchema, files}, jsontext.WithIndent("  "))
 	if err != nil {
 		return err
@@ -597,7 +602,17 @@ func writeList(state string, files []written) error {
 		return err
 	}
 	defer folder.Close()
-	return replace(folder, filepath.Base(state), append(data, '\n'), 0o600)
+	// The name is always the same, so that the next call removes what a killed one left. The lock keeps others out.
+	name := filepath.Base(state)
+	temporary := name + ".new"
+	if err := folder.Remove(temporary); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := writeNew(folder, temporary, append(data, '\n'), 0o600); err != nil {
+		return err
+	}
+	at("renames the list")
+	return folder.Rename(temporary, name)
 }
 
 func replace(folder *os.Root, name string, data []byte, mode fs.FileMode) error {

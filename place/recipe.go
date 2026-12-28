@@ -28,6 +28,7 @@ const (
 	CodeOutside     = "outside_root"
 	CodeList        = "list_invalid"
 	CodeNoRoom      = "no_room"
+	CodeInUse       = "in_use"
 )
 
 // Fault is a reason not to place a profile.

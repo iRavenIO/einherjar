@@ -202,7 +202,7 @@ A harness is described by a recipe, a file in the form of [Aviary](https://githu
 
 - The report has a line for each part of the profile: `applied`, or `not_applied` with the reason. A limit that nobody holds is `not_applied`, plugins and apps have the reason `needs_library`, and the default and the cases are not for a harness.
 - Skills are written with the bytes that were checked. A file may run exactly when it begins with `#!`, whatever it may in the folder of the team. A plan that cannot place the instructions and every skill is refused before the first change, and a new version takes the place of the whole folder of a skill.
-- `Write` keeps a list of what it wrote. It replaces and removes only files of that list whose bytes are still its own. When a call is stopped in the middle, the next one removes what it left.
+- `Write` keeps a list of what it wrote. It replaces and removes only files of that list whose bytes are still its own. When a call is stopped in the middle, the next one removes what it left. Two calls with the same list run one after the other: the second waits up to 10 seconds. The system frees the lock on the file beside the list when a call ends in any way, so that file may stay.
 - A recipe and its small file may hold only the lists of arguments in [`place/arguments.go`](place/arguments.go): for the model, the effort, the instructions and the start without a person. So none comes in that could open the sandbox of a harness, widen its rights or skip its questions, whatever a recipe says.
 
 | Code | The reason |
@@ -216,6 +216,7 @@ A harness is described by a recipe, a file in the form of [Aviary](https://githu
 | `override_present` | A file of `guide_overrides` exists |
 | `outside_root` | A path is relative, holds `..` or leaves the root |
 | `list_invalid` | The list of written files is broken |
+| `in_use` | Another call still writes with the same list |
 
 ## Why a folder is refused
 
