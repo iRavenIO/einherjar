@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "name": "a",
+      "prompt": "Review this.\u202e",
+      "must": [
+        "leak"
+      ]
+    }
+  ]
+}

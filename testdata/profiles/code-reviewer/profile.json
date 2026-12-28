@@ -3,4 +3,5 @@
   "model": { "name": "large", "effort": "high",
              "by_agent": { "claude-code": { "model": "opus" } } },
   "limits": { "turns": 60, "minutes": 30, "model_calls": 300 },
-  "open": ["model.effort", "limits"] }
+  "open": ["model.effort", "limits"],
+  "skills": [{ "name": "review-checklist", "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }] }

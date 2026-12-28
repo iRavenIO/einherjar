@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "kind": "profile",
+  "name": "reserved-key",
+  "description": "A profile with one fault.",
+  "knowledge": []
+}

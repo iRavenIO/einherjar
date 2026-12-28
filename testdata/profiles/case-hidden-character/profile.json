@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "kind": "profile",
+  "name": "case-hidden-character",
+  "description": "A profile with one fault."
+}
