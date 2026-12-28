@@ -9,16 +9,18 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/iRavenIO/einherjar/layers"
 	"github.com/iRavenIO/einherjar/place"
 )
 
 // placed is the result of place for programs.
 type placed struct {
-	Report        place.Report `json:"report"`
-	PersonLeftOut bool         `json:"person_left_out"`
-	Path          string       `json:"path"`
-	Root          string       `json:"root,omitempty"` // the path lies below it
-	Command       []string     `json:"command,omitempty"`
+	Report        place.Report    `json:"report"`
+	Default       *layers.Default `json:"default,omitempty"` // when the call named no profile
+	PersonLeftOut bool            `json:"person_left_out"`
+	Path          string          `json:"path"`
+	Root          string          `json:"root,omitempty"` // the path lies below it
+	Command       []string        `json:"command,omitempty"`
 }
 
 func placeCommand(c *call, flags *flag.FlagSet) func() error {
@@ -27,7 +29,7 @@ func placeCommand(c *call, flags *flag.FlagSet) func() error {
 	out := flags.String("out", "", "")
 	flags.BoolVar(&c.noPerson, "no-person", false, "")
 	return func() error {
-		name, err := c.name()
+		name, err := c.profile()
 		if err != nil {
 			return err
 		}
@@ -56,7 +58,7 @@ func placeCommand(c *call, flags *flag.FlagSet) func() error {
 		if err != nil {
 			return asFinding(err, "", "")
 		}
-		result := placed{Report: plan.Report, PersonLeftOut: c.noPerson, Path: plan.GuidePath}
+		result := placed{Report: plan.Report, Default: c.chosen, PersonLeftOut: c.noPerson, Path: plan.GuidePath}
 		if *out != "" {
 			result.Path, result.Command, err = place.Out(plan, *out)
 		} else {
@@ -84,6 +86,9 @@ func (c *call) print(result placed, out bool) {
 	path := result.Path
 	if result.Root != "" && result.Root != "/" {
 		path += " below " + result.Root
+	}
+	if how := c.how(); how != "" {
+		c.printf("%s\n", how)
 	}
 	c.printf("Written for %s %s: %s\n", result.Report.Recipe, printable(result.Report.Version), printable(path))
 	if c.noPerson {

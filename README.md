@@ -25,10 +25,13 @@ Your own layers lie in `einherjar/person/<any name>/` below your configuration f
 | `einherjar check [<folder>]` | Names every fault of one folder, or of all profiles and bases |
 | `einherjar pin <name>` | Writes the digests of the skills that the profile names into its `profile.json` |
 | `einherjar show <name>` | Shows what the agent gets, each part with its layer, and the size |
+| `einherjar show <name> --html <file>` | Writes the same as one page for a browser, with the text and the digest of each layer. The page holds no script and loads nothing, and only you may read the file |
+| `einherjar use <name>`, `einherjar use --clear` | Keeps your own choice of a profile, or forgets it |
 | `einherjar diff <name> --against <folder>` | Shows what changes when the profile in the folder takes the place of this one |
 | `einherjar place <name> --recipe <file> [--root <folder>]` | Writes the instructions where the harness reads them, and says what the harness does not take. The root is `/` if you give none |
 | `einherjar place <name> --recipe <file> --out <folder>` | Writes the instructions to a folder and prints the command that starts the harness with them, if the recipe says how |
 
+- `show`, `diff` and `place` without a name take the profile that you chose with `use`. Else they take the one that a base names in `default`. When two bases name different ones, the command stops with `default_unclear` and names both. A default that names a profile which is not in the repository does not count, and `show` says so.
 - `--repository <folder>` says where `profiles/`, `bases/` and `skills/` lie. Without it, it is the current folder.
 - `--no-person` leaves your own layer out, and the command says so. A layer with a fault is never left out by itself: it stops the command.
 - `--json` prints for programs.
@@ -54,6 +57,8 @@ plan, err := place.Plan(merged, recipe, extra, found) // writes nothing
 err = place.Write(plan, "/", "placed.json")           // writes the files, and keeps a list of them
 path, command, err := place.Out(plan, "some/folder")  // or only a file and the command that uses it
 ```
+
+`layers.ChooseDefault` says which profile a person starts with. It also knows bases that are for one group: when two groups of a person name different profiles, the person is asked. A repository has no groups, so the command never asks.
 
 ## What works, and what does not
 

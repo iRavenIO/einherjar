@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/iRavenIO/einherjar/layers"
 	"github.com/iRavenIO/einherjar/profile"
@@ -131,6 +133,13 @@ func (c *call) readPerson(name string) (*profile.Layer, string, error) {
 	return fits, from, nil
 }
 
+// layerFrom is a layer of the merge and the folder that it was read from.
+type layerFrom struct {
+	source layers.Source
+	folder string
+	text   string
+}
+
 // merge returns what the agent gets for this person.
 func (c *call) merge(agent *profile.Layer) (*layers.Merged, error) {
 	bases, err := c.readBases()
@@ -144,6 +153,15 @@ func (c *call) merge(agent *profile.Layer) (*layers.Merged, error) {
 	merged, err := layers.Merge(bases, agent, person)
 	if err != nil {
 		return nil, asFinding(err, c.bases(), folder)
+	}
+	c.from = nil
+	slices.SortFunc(bases, func(a, b *profile.Layer) int { return strings.Compare(a.Name, b.Name) })
+	for _, base := range bases {
+		c.from = append(c.from, layerFrom{layers.Source{Kind: base.Kind, Name: base.Name}, filepath.Join(c.bases(), base.Name), base.Instructions})
+	}
+	c.from = append(c.from, layerFrom{layers.Source{Kind: agent.Kind, Name: agent.Name}, filepath.Join(c.profiles(), agent.Name), agent.Instructions})
+	if person != nil {
+		c.from = append(c.from, layerFrom{layers.Source{Kind: person.Kind}, folder, person.Instructions})
 	}
 	return merged, nil
 }

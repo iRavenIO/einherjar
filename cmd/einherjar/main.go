@@ -14,6 +14,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
+	"github.com/iRavenIO/einherjar/layers"
 	"github.com/iRavenIO/einherjar/skills"
 )
 
@@ -21,9 +22,12 @@ const usage = `Usage:
   einherjar init <name> [--from <folder>]
   einherjar check [<folder>]
   einherjar pin <name>
-  einherjar show <name>
-  einherjar diff <name> --against <folder>
-  einherjar place <name> --recipe <file> [--root <folder> | --out <folder>]
+  einherjar show [<name>] [--html <file>]
+  einherjar use <name> | --clear
+  einherjar diff [<name>] --against <folder>
+  einherjar place [<name>] --recipe <file> [--root <folder> | --out <folder>]
+
+show, diff and place without a name take the profile that you chose with use, or else the default of the bases.
 
 Every command takes:
   --repository <folder>  where profiles/, bases/ and skills/ lie (default: the current folder)
@@ -49,6 +53,8 @@ type call struct {
 	args       []string
 	out, err   io.Writer
 	read       map[string]*skills.Skill // the skills that were read, by name
+	chosen     *layers.Default          // how the profile was found, when the call named none
+	from       []layerFrom              // the layers of the last merge
 }
 
 // wrong is an error of the caller, not of a profile.
@@ -68,7 +74,7 @@ func run(args []string, out, err io.Writer) int {
 	name, rest := args[0], args[1:]
 	command, known := map[string]func(*call, *flag.FlagSet) func() error{
 		"init": initCommand, "check": checkCommand, "show": showCommand, "diff": diffCommand, "place": placeCommand,
-		"pin": pinCommand,
+		"pin": pinCommand, "use": useCommand,
 	}[name]
 	if !known {
 		if name == "help" || name == "-h" || name == "--help" {
@@ -127,10 +133,14 @@ func (c *call) name() (string, error) {
 	if len(c.args) != 1 {
 		return "", wrong{"give the name of one profile"}
 	}
-	if name := c.args[0]; name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`) {
+	if name := c.args[0]; isName(name) {
 		return name, nil
 	}
 	return "", wrong{fmt.Sprintf("%q is not the name of a profile", c.args[0])}
+}
+
+func isName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
 }
 
 func (c *call) finish(err error) int {
