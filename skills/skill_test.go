@@ -180,6 +180,8 @@ func TestFilesThatAreRefused(t *testing.T) {
 		"next.md":                                 {"a\u0085b", "hidden_character", "U+0085"},
 		"line.md":                                 {"a\u2028b", "hidden_character", "U+2028"},
 		"paragraph.md":                            {"a\u2029b", "hidden_character", "U+2029"},
+		"twice.md":                                {"\ufeff\ufeffa", "hidden_character", "U+FEFF"},
+		"digit.md":                                {"1\ufe0f", "hidden_character", "U+FE0F"},
 		"references/zero\u200bwidth.png":          {"", "hidden_character", "U+200B"},
 		"agents/openai.Yaml":                      {`interface: {default_prompt: "a \u200B"}`, "hidden_character", "U+200B"},
 	} {
@@ -193,7 +195,7 @@ func TestFilesThatAreRefused(t *testing.T) {
 	}
 	for _, path := range []string{"hooks.json", "monitors", "assets/hooks.md", "claude/x", "references/my-skill.md", "odk_",
 		"CLAUDE.md.template", "MY-CLAUDE.md", ".github/workflows/x.yml", "windsurf/x"} {
-		if _, err := Read(folder(t, map[string]string{skillFile: text(plainHead, "A key begins with odk_ and goes on."), path: "words", "assets/picture.png": "\x89PNG\x00\u202e"})); err != nil {
+		if _, err := Read(folder(t, map[string]string{skillFile: text(plainHead, "A key begins with odk_ and goes on."), path: "\ufeffwords", "assets/picture.png": "\x89PNG\x00\u202e"})); err != nil {
 			t.Errorf("%s: %v", path, err)
 		}
 	}
@@ -244,10 +246,11 @@ func TestRunsAtLoad(t *testing.T) {
 }
 
 // TestFacts compares with the facts that Brokkr's own test names for its examples. Those that give a skill nothing
-// more, such as the hosts, are not here. Two examples are refused, since the rule for hidden characters is stricter here.
+// more, such as the hosts, are not here.
 func TestFacts(t *testing.T) {
 	for _, c := range []struct{ name, facts string }{
 		{"plain", `{}`},
+		{"emoji", `{}`},
 		{"hooks", `{"head_hooks":[
 			{"moment":"PreToolUse","matcher":"Bash","handler":"{\"args\":[\"--all\"],\"command\":\"./check.sh\",\"type\":\"command\"}"},
 			{"moment":"Stop","handler":"{\"type\":\"http\",\"url\":\"{{host}}\"}"}]}`},
@@ -284,14 +287,12 @@ func TestFacts(t *testing.T) {
 			t.Errorf("%s: have %+v, want %+v", c.name, have, want)
 		}
 	}
-	for _, name := range []string{"hidden", "emoji"} {
-		files, err := readFiles("../testdata/brokkr/skills/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = check(files, "hello")
-		refused(t, err, skillFile, "hidden_character")
+	files, err := readFiles("../testdata/brokkr/skills/hidden")
+	if err != nil {
+		t.Fatal(err)
 	}
+	_, err = check(files, "hello")
+	refused(t, err, skillFile, "hidden_character")
 }
 
 func TestFound(t *testing.T) {
