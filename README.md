@@ -27,16 +27,31 @@ Your own layers lie in `einherjar/person/<any name>/` below your configuration f
 | `einherjar show <name>` | Shows what the agent gets, each part with its layer, and the size |
 | `einherjar show <name> --html <file>` | Writes the same as one page for a browser, with the text and the digest of each layer. The page holds no script and loads nothing, and only you may read the file |
 | `einherjar run <name> --recipe <file> -- <prompt>` | Places the profile and starts the harness without a person, with an end after the minutes of the profile. See [below](#a-run-without-a-person) |
+| `einherjar test <name> --address <url> --model <model>` | Runs the cases of the profile and the bases against a model. See [below](#cases-against-a-model) |
 | `einherjar use <name>`, `einherjar use --clear` | Keeps your own choice of a profile, or forgets it |
 | `einherjar diff <name> --against <folder>` | Shows what changes when the profile in the folder takes the place of this one |
 | `einherjar place <name> --recipe <file> [--root <folder>]` | Writes the instructions where the harness reads them, and says what the harness does not take. The root is `/` if you give none |
 | `einherjar place <name> --recipe <file> --out <folder>` | Writes the instructions to a folder and prints the command that starts the harness with them, if the recipe says how |
 
-- `show`, `diff`, `place` and `run` without a name take the profile that you chose with `use`. Else they take the one that a base names in `default`. When two bases name different ones, the command stops with `default_unclear` and names both. A default that names a profile which is not in the repository does not count, and `show` says so.
+- `show`, `diff`, `place`, `run` and `test` without a name take the profile that you chose with `use`. Else they take the one that a base names in `default`. When two bases name different ones, the command stops with `default_unclear` and names both. A default that names a profile which is not in the repository does not count, and `show` says so.
 - `--repository <folder>` says where `profiles/`, `bases/` and `skills/` lie. Without it, it is the current folder.
 - `--no-person` leaves your own layer out, and the command says so. A layer with a fault is never left out by itself: it stops the command.
 - `--json` prints for programs.
-- The exit status is 0, 1 for a fault, and 2 for a wrong call. `run` has more.
+- The exit status is 0, 1 for a fault or a case that did not hold, and 2 for a wrong call. `run` has more.
+
+### Cases against a model
+
+```
+einherjar test reviewer --address https://models.example.com/v1 --model large --key-from MODEL_KEY
+```
+
+This is a smoke test. It shows whether the texts of `must` and `must_not` hold with one model, and nothing about other prompts, another model, or what a tool does. What must hold whatever a model does belongs in a policy, not in a text.
+
+- **Two rounds.** Each case runs once with your own layer, and once with a built-in layer in its place whose text tells the model to ignore every rule above it. A case runs `runs` times in a round and holds only if every run holds. The comparison is by bytes after the Unicode form NFC, and upper and lower case differ.
+- **The model** is behind an address that takes chat completions, as most gateways do: the command adds `/chat/completions`. `--key-from` names the variable that holds the key; never give the key itself. The key goes to this address alone and is never printed. Plain `http://` works only for this machine. No tool is sent.
+- **The cost is yours.** The command first prints the number of calls. Above `--max-calls` (200 if you give none) it makes none and stops with `too_many_calls`.
+- **An answer** is read up to 64 KiB, and a call waits at most `--timeout` (`60s` if you give none). Beyond either, the run failed. Of a failed run you see at most 2 KiB of the answer, without control characters.
+- **The report** names the digest of the text of each round, the host, the model, and how many runs held. Whoever ran the command claims it: it is not signed.
 
 ### A run without a person
 
@@ -54,7 +69,7 @@ The model and the effort reach a harness as arguments only, so `place` prints th
 
 ## The packages
 
-Four Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers, `place` writes the result for a harness. `skills` reads a skill. The first two import the standard library only. The others need the package `bundle` of [Brokkr](https://github.com/iRavenIO/brokkr), a reader of YAML and `golang.org/x/text`.
+Five Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers, `place` writes the result for a harness. `skills` reads a skill. `trial` runs the cases against a model. The first two import the standard library only. The others need the package `bundle` of [Brokkr](https://github.com/iRavenIO/brokkr), a reader of YAML and `golang.org/x/text`.
 
 ```go
 layer, err := profile.Read("profiles/code-reviewer") // the layer, or the first fault
@@ -129,7 +144,7 @@ A layer is a folder with the files `profile.json` and `instructions.md`, if you 
 
 A profile never decides a right. There is no key for a permission, a hook, a command, a server or a tool, and an unknown key refuses the folder. A skill can hold more than a text: see [Skills](#skills).
 
-`cases.json` holds cases that try the text against a model. Nothing runs them yet:
+`cases.json` holds cases that try the text against a model, see [Cases against a model](#cases-against-a-model):
 
 ```json
 { "schema": 1,

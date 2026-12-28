@@ -140,13 +140,20 @@ type layerFrom struct {
 	text   string
 }
 
+// readAround returns the bases, the person's layer that fits or nil, and the folder of that layer.
+func (c *call) readAround(agent *profile.Layer) (bases []*profile.Layer, person *profile.Layer, folder string, err error) {
+	if bases, err = c.readBases(); err != nil {
+		return nil, nil, "", err
+	}
+	if person, folder, err = c.readPerson(agent.Name); err != nil {
+		return nil, nil, "", err
+	}
+	return bases, person, folder, nil
+}
+
 // merge returns what the agent gets for this person.
 func (c *call) merge(agent *profile.Layer) (*layers.Merged, error) {
-	bases, err := c.readBases()
-	if err != nil {
-		return nil, err
-	}
-	person, folder, err := c.readPerson(agent.Name)
+	bases, person, folder, err := c.readAround(agent)
 	if err != nil {
 		return nil, err
 	}

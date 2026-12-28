@@ -24,19 +24,20 @@ const usage = `Usage:
   einherjar pin <name>
   einherjar show [<name>] [--html <file>]
   einherjar run [<name>] --recipe <file> [--out <folder>] -- <prompt>
+  einherjar test [<name>] --address <url> --model <model> [--key-from <variable>] [--max-calls <number>] [--timeout <time>]
   einherjar use <name> | --clear
   einherjar diff [<name>] --against <folder>
   einherjar place [<name>] --recipe <file> [--root <folder> | --out <folder>]
 
-show, diff, place and run without a name take the profile that you chose with use, or else the default of the bases.
+show, diff, place, run and test without a name take the profile that you chose with use, or else the default of the bases.
 
 Every command takes:
   --repository <folder>  where profiles/, bases/ and skills/ lie (default: the current folder)
   --json                 print for programs
-show, diff, place and run take:
+show, diff, place, run and test take:
   --no-person            leave the person's own layer out
 
-The exit status is 0, 1 for a fault, 2 for a wrong call. run returns the status of the harness, 124 when the limit of
+The exit status is 0, 1 for a fault or a case that did not hold, 2 for a wrong call. run returns the status of the harness, 124 when the limit of
 minutes ended it, and 125 when something that it started still runs then.
 `
 
@@ -77,7 +78,7 @@ func run(args []string, out, err io.Writer) int {
 	}
 	name, rest := args[0], args[1:]
 	command, known := map[string]func(*call, *flag.FlagSet) func() error{
-		"init": initCommand, "check": checkCommand, "show": showCommand, "diff": diffCommand, "place": placeCommand,
+		"init": initCommand, "check": checkCommand, "show": showCommand, "diff": diffCommand, "place": placeCommand, "test": testCommand,
 		"pin": pinCommand, "use": useCommand, "run": runCommand,
 	}[name]
 	if !known {
