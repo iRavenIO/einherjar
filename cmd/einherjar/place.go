@@ -33,30 +33,12 @@ func placeCommand(c *call, flags *flag.FlagSet) func() error {
 		if err != nil {
 			return err
 		}
-		if *recipePath == "" {
-			return wrong{"give the recipe of the harness with --recipe"}
-		}
 		if *root != "" && *out != "" {
 			return wrong{"--root and --out do not go together"}
 		}
-		agent, err := c.readProfile(name)
+		plan, err := c.plan(name, *recipePath, place.Place{})
 		if err != nil {
 			return err
-		}
-		merged, err := c.merge(agent)
-		if err != nil {
-			return err
-		}
-		if _, err := c.mergedSkills(merged); err != nil {
-			return err
-		}
-		recipe, extra, err := place.ReadRecipe(*recipePath)
-		if err != nil {
-			return asFinding(err, "", "")
-		}
-		plan, err := place.Plan(merged, recipe, extra, c.read)
-		if err != nil {
-			return asFinding(err, "", "")
 		}
 		result := placed{Report: plan.Report, Default: c.chosen, PersonLeftOut: c.noPerson, Path: plan.GuidePath}
 		if *out != "" {

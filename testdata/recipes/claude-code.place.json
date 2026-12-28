@@ -1,5 +1,7 @@
 {
   "instructions_args": ["--append-system-prompt-file", "{file}"],
   "skills_path": "~/.claude/skills",
-  "run_args": ["-p", "--", "{prompt}"]
+  "run_args": ["-p", "--", "{prompt}"],
+  "turns_args": ["--max-turns", "{turns}"],
+  "turns_needs": ["-p"]
 }

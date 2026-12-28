@@ -45,7 +45,7 @@ func plan(t *testing.T, name string) *Planned {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := Plan(merged(t), recipe, extra, found(t))
+	p, err := Plan(merged(t), recipe, extra, found(t), Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestModelAndEffort(t *testing.T) {
 		if c.change != nil {
 			c.change(recipe)
 		}
-		p, err := Plan(&layers.Merged{Model: c.model}, recipe, nil, nil)
+		p, err := Plan(&layers.Merged{Model: c.model}, recipe, nil, nil, Place{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,13 +139,13 @@ func TestModelAndEffort(t *testing.T) {
 
 func TestOtherParts(t *testing.T) {
 	recipe := &Recipe{ID: "h", Command: "h"}
-	if p, err := Plan(&layers.Merged{}, recipe, nil, nil); code(err) != CodeCannotApply || p != nil {
+	if p, err := Plan(&layers.Merged{}, recipe, nil, nil, Place{}); code(err) != CodeCannotApply || p != nil {
 		t.Errorf("without a guidePath: %v, %v", p, err)
 	}
 	recipe.GuidePath = "/h"
 	p, err := Plan(&layers.Merged{Brings: []layers.Bring{{Plugins: []profile.Part{{Name: "a"}}, Apps: []profile.Part{{Name: "a"}}},
 		{Default: "a", Cases: []profile.Case{{Name: "c"}}}}}, recipe,
-		&Extra{GuideOverrideEnv: []string{"H_HOME"}}, nil)
+		&Extra{GuideOverrideEnv: []string{"H_HOME"}}, nil, Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestNoArgumentOpensAWall(t *testing.T) {
 		"--add-dir", "--no-ask", "--policy", "--admin-policy", "--include-directories", "-C", "--cd", `notify=["sh"]`,
 		`mcp_servers.x.command="sh"`, "--ignore-rules", "--profile", "profile=x", "--mcp-config", "--plugin-dir",
 		"--enable-auto-mode", "--auto", "--{model}", "--{effort}", "--{file}", "--{prompt}", "sandbox_mode={effort}", "x", ""}
-	mark := map[string]string{"model": "{model}", "effort": "{effort}", "instructions": "{file}", "run": "{prompt}"}
+	mark := map[string]string{"model": "{model}", "effort": "{effort}", "instructions": "{file}", "run": "{prompt}", "turns": "{turns}", "needs": "-p"}
 	lists := map[string][][]string{
 		"model": {{"{model}"}, {"--model"}, {"-p", "{model}"}, {"--model", "{model}", "--model"}, {"--model", "x", "{model}"}},
 		"effort": {{"{effort}"}, {"-c", "{effort}"}, {"-c", "sandbox_mode={effort}"}, {"-p", "{effort}"},
@@ -179,6 +179,8 @@ func TestNoArgumentOpensAWall(t *testing.T) {
 		"run": {{"{prompt}"}, {"-p", "{prompt}"}, {"--", "{prompt}", "{prompt}"}, {"-p"}, {"-p", "exec", "--", "{prompt}"},
 			{"-p", "--model", "--", "{prompt}"}, {"-p", "--effort", "--", "{prompt}"}, {"-p", "--", "{prompt}", "--model"},
 			{"-p", "--append-system-prompt-file", "--", "{prompt}"}},
+		"turns": {{"{turns}"}, {"--max-turns"}, {"--max-turns", "{turns}", "-c"}, {"--max-turns", "9"}},
+		"needs": {{"-p", "--"}, {"-p", "exec"}},
 	}
 	for name := range mark {
 		for _, arg := range bad {
@@ -198,14 +200,18 @@ func TestNoArgumentOpensAWall(t *testing.T) {
 				extra.InstructionsArgs = args
 			case "run":
 				extra.RunArgs = args
+			case "turns":
+				extra.TurnsArgs = args
+			case "needs":
+				extra.TurnsNeeds = args
 			}
-			if p, err := Plan(&layers.Merged{}, recipe, extra, nil); code(err) != CodeRecipe || p != nil {
+			if p, err := Plan(&layers.Merged{}, recipe, extra, nil, Place{}); code(err) != CodeRecipe || p != nil {
 				t.Errorf("%s: %q passes: %v", name, args, err)
 			}
 		}
 	}
 	for _, command := range []string{"", "h --yolo", "/bin/h", "../h", "-h"} {
-		if _, err := Plan(&layers.Merged{}, &Recipe{ID: "h", Command: command, GuidePath: "/h"}, nil, nil); code(err) != CodeRecipe {
+		if _, err := Plan(&layers.Merged{}, &Recipe{ID: "h", Command: command, GuidePath: "/h"}, nil, nil, Place{}); code(err) != CodeRecipe {
 			t.Errorf("the command %q passes: %v", command, err)
 		}
 	}

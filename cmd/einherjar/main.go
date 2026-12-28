@@ -23,19 +23,21 @@ const usage = `Usage:
   einherjar check [<folder>]
   einherjar pin <name>
   einherjar show [<name>] [--html <file>]
+  einherjar run [<name>] --recipe <file> [--out <folder>] -- <prompt>
   einherjar use <name> | --clear
   einherjar diff [<name>] --against <folder>
   einherjar place [<name>] --recipe <file> [--root <folder> | --out <folder>]
 
-show, diff and place without a name take the profile that you chose with use, or else the default of the bases.
+show, diff, place and run without a name take the profile that you chose with use, or else the default of the bases.
 
 Every command takes:
   --repository <folder>  where profiles/, bases/ and skills/ lie (default: the current folder)
   --json                 print for programs
-show, diff and place take:
+show, diff, place and run take:
   --no-person            leave the person's own layer out
 
-The exit status is 0, 1 for a fault, 2 for a wrong call.
+The exit status is 0, 1 for a fault, 2 for a wrong call. run returns the status of the harness, 124 when the limit of
+minutes ended it, and 125 when something that it started still runs then.
 `
 
 // The exit statuses.
@@ -51,6 +53,8 @@ type call struct {
 	json       bool
 	noPerson   bool
 	args       []string
+	behind     []string // those of args that stood behind --
+	status     int      // the exit status of a call without an error
 	out, err   io.Writer
 	read       map[string]*skills.Skill // the skills that were read, by name
 	chosen     *layers.Default          // how the profile was found, when the call named none
@@ -74,7 +78,7 @@ func run(args []string, out, err io.Writer) int {
 	name, rest := args[0], args[1:]
 	command, known := map[string]func(*call, *flag.FlagSet) func() error{
 		"init": initCommand, "check": checkCommand, "show": showCommand, "diff": diffCommand, "place": placeCommand,
-		"pin": pinCommand, "use": useCommand,
+		"pin": pinCommand, "use": useCommand, "run": runCommand,
 	}[name]
 	if !known {
 		if name == "help" || name == "-h" || name == "--help" {
@@ -121,7 +125,7 @@ func (c *call) parse(flags *flag.FlagSet, args []string) error {
 			return nil
 		}
 		if len(rest) < len(args) && args[len(args)-len(rest)-1] == "--" {
-			c.args = append(c.args, rest...)
+			c.args, c.behind = append(c.args, rest...), rest
 			return nil
 		}
 		c.args, args = append(c.args, rest[0]), rest[1:]
@@ -148,7 +152,7 @@ func (c *call) finish(err error) int {
 	var found findings
 	switch {
 	case err == nil:
-		return good
+		return c.status
 	case errors.As(err, &call):
 		fmt.Fprintf(c.err, "%s\n\n%s", printable(call.message), usage)
 		return wrongCall

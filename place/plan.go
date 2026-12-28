@@ -20,7 +20,8 @@ type Planned struct {
 	Text      string   `json:"text"`
 	Command   string   `json:"command"`
 	Args      []string `json:"args,omitempty"` // for the model and the effort
-	// RunArgs start the harness without a person, after Args. {prompt} stands for the prompt.
+	// RunArgs start the harness without a person, after Args. {prompt} stands for the prompt. They hold the limit of
+	// turns if the harness takes one.
 	RunArgs          []string `json:"run_args,omitempty"`
 	InstructionsArgs []string `json:"instructions_args,omitempty"`
 	GuideOverrides   []string `json:"guide_overrides,omitempty"`
@@ -28,7 +29,9 @@ type Planned struct {
 	// SkillsPath is the folder where the harness reads skills, in the form of GuidePath.
 	SkillsPath string         `json:"skills_path,omitempty"`
 	Skills     []PlannedSkill `json:"skills,omitempty"`
-	Report     Report         `json:"report"`
+	// Limits are those that count: the lower of the profile's and the place's own. Report says who holds each.
+	Limits Limits `json:"limits,omitzero"`
+	Report Report `json:"report"`
 }
 
 // PlannedSkill is a skill with the bytes that Write writes.
@@ -39,8 +42,9 @@ type PlannedSkill struct {
 }
 
 // Plan writes nothing. Its error is a *Fault: the instructions and the skills must be applied, or nothing is, and no
-// argument may open the sandbox of the harness or skip its questions. found holds the skills of the profile by name.
-func Plan(merged *layers.Merged, recipe *Recipe, extra *Extra, found map[string]*skills.Skill) (*Planned, error) {
+// argument may open the sandbox of the harness or skip its questions. found holds the skills of the profile by name, and
+// at says what the place does itself.
+func Plan(merged *layers.Merged, recipe *Recipe, extra *Extra, found map[string]*skills.Skill, at Place) (*Planned, error) {
 	if extra == nil {
 		extra = &Extra{}
 	}
@@ -50,6 +54,10 @@ func Plan(merged *layers.Merged, recipe *Recipe, extra *Extra, found map[string]
 	}
 	if err := checkArguments(recipe, extra); err != nil {
 		return nil, err
+	}
+	if at.Room > 0 && len(merged.Text) > at.Room {
+		return nil, &Fault{Code: CodeNoRoom, Path: recipe.GuidePath, Message: fmt.Sprintf(
+			"the text has %d bytes, and this place has room for %d; it is never cut", len(merged.Text), at.Room)}
 	}
 	p := &Planned{
 		Profile: merged.Profile, GuidePath: recipe.GuidePath, Text: merged.Text, Command: recipe.Command,
@@ -64,11 +72,7 @@ func Plan(merged *layers.Merged, recipe *Recipe, extra *Extra, found map[string]
 	}
 	p.model(merged, recipe, own.Model)
 	p.effort(merged, recipe, own.Effort)
-	if merged.Limits == (layers.Limits{}) {
-		p.Report.notApplied("limits", "the profile asks for none")
-	} else {
-		p.Report.notApplied("limits", "this harness takes no limits on a device")
-	}
+	p.limits(merged, extra, at)
 	if err := p.skills(merged, recipe, extra, found); err != nil {
 		return nil, err
 	}

@@ -259,7 +259,7 @@ func TestPoint3NothingUnseenAndNothingCut(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan, err := place.Plan(merged, harness, extra, nil)
+		plan, err := place.Plan(merged, harness, extra, nil, place.Place{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -310,7 +310,7 @@ func planned(t *testing.T, name, recipe string) *place.Planned {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan, err := place.Plan(merged, harness, extra, map[string]*skills.Skill{skill.Name: skill})
+	plan, err := place.Plan(merged, harness, extra, map[string]*skills.Skill{skill.Name: skill}, place.Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +368,7 @@ func TestPoint4TheReportSaysWhatTheHarnessDidNotTake(t *testing.T) {
 			text, _ := json.MarshalIndent(have, "", "  ")
 			t.Errorf("%s: have %s", name, text)
 		}
-		for _, part := range []string{"model", "effort", "limits"} {
+		for _, part := range []string{"model", "effort", "limits.turns", "limits.minutes", "limits.model_calls"} {
 			at := slices.IndexFunc(have.Report.Lines, func(l place.Line) bool { return l.Part == part })
 			if at < 0 {
 				t.Errorf("%s: the report says nothing about the %s", name, part)

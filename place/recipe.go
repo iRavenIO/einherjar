@@ -27,6 +27,7 @@ const (
 	CodeOverride    = "override_present"
 	CodeOutside     = "outside_root"
 	CodeList        = "list_invalid"
+	CodeNoRoom      = "no_room"
 )
 
 // Fault is a reason not to place a profile.
@@ -70,6 +71,10 @@ type Extra struct {
 	InstructionsArgs []string `json:"instructions_args"`
 	// RunArgs start the harness without a person. {prompt} stands for the prompt.
 	RunArgs []string `json:"run_args"`
+	// TurnsArgs limit the turns, and {turns} stands for the number. They count only beside TurnsNeeds, the arguments of
+	// RunArgs without which the harness does not hold the limit.
+	TurnsArgs  []string `json:"turns_args"`
+	TurnsNeeds []string `json:"turns_needs"`
 	// SkillsPath is the folder with the skills of the harness. It holds before the one of the recipe.
 	SkillsPath string `json:"skills_path"`
 }

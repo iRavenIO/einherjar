@@ -26,16 +26,29 @@ Your own layers lie in `einherjar/person/<any name>/` below your configuration f
 | `einherjar pin <name>` | Writes the digests of the skills that the profile names into its `profile.json` |
 | `einherjar show <name>` | Shows what the agent gets, each part with its layer, and the size |
 | `einherjar show <name> --html <file>` | Writes the same as one page for a browser, with the text and the digest of each layer. The page holds no script and loads nothing, and only you may read the file |
+| `einherjar run <name> --recipe <file> -- <prompt>` | Places the profile and starts the harness without a person, with an end after the minutes of the profile. See [below](#a-run-without-a-person) |
 | `einherjar use <name>`, `einherjar use --clear` | Keeps your own choice of a profile, or forgets it |
 | `einherjar diff <name> --against <folder>` | Shows what changes when the profile in the folder takes the place of this one |
 | `einherjar place <name> --recipe <file> [--root <folder>]` | Writes the instructions where the harness reads them, and says what the harness does not take. The root is `/` if you give none |
 | `einherjar place <name> --recipe <file> --out <folder>` | Writes the instructions to a folder and prints the command that starts the harness with them, if the recipe says how |
 
-- `show`, `diff` and `place` without a name take the profile that you chose with `use`. Else they take the one that a base names in `default`. When two bases name different ones, the command stops with `default_unclear` and names both. A default that names a profile which is not in the repository does not count, and `show` says so.
+- `show`, `diff`, `place` and `run` without a name take the profile that you chose with `use`. Else they take the one that a base names in `default`. When two bases name different ones, the command stops with `default_unclear` and names both. A default that names a profile which is not in the repository does not count, and `show` says so.
 - `--repository <folder>` says where `profiles/`, `bases/` and `skills/` lie. Without it, it is the current folder.
 - `--no-person` leaves your own layer out, and the command says so. A layer with a fault is never left out by itself: it stops the command.
 - `--json` prints for programs.
-- The exit status is 0, 1 for a fault, and 2 for a wrong call.
+- The exit status is 0, 1 for a fault, and 2 for a wrong call. `run` has more.
+
+### A run without a person
+
+`einherjar run <name> --recipe <file> -- <prompt>` places the profile, starts the harness with the prompt and ends it when the minutes of the profile are over. First it asks the harness to end, and ten seconds later it ends it. With `--out <folder>` it writes the instructions to that folder instead of the place where the harness reads them.
+
+**`run` is no wall.** It is a timer. The harness has all your rights. `run` promises the end of the harness's own process group only. A harness can start programs in groups of their own, or use a service that runs already. On Linux, where your session has a cgroup that it may use, everything that the harness started is ended with it. Everywhere, `run` then names each process that it saw the harness start and that still runs. To find them again, the harness gets the variable `EINHERJAR_RUN`, which its programs inherit. A Mac does not show that variable of its own programs, such as `sleep`, so there `run` can miss one of these if its parent ended early.
+
+- `run` never adds an argument that skips a question of the harness, and has no switch for one. A harness that waits for a yes is ended by the time.
+- An interrupt and a request to end go on to the harness.
+- What `run` says itself goes to the error output, so the output holds only what the harness prints.
+- The exit status is the one of the harness, or 128 and the number of the signal that ended it. It is 124 when the time ended it, and 125 when something that it started still runs then.
+- It works on Linux and on a Mac.
 
 The model and the effort reach a harness as arguments only, so `place` prints the command to start it with.
 
@@ -53,7 +66,7 @@ recipe, extra, err := place.ReadRecipe("recipes/codex.json")
 skill, err := skills.Read("skills/review-checklist") // the checked bytes, which are the ones that are written
 found := map[string]*skills.Skill{skill.Name: skill}
 
-plan, err := place.Plan(merged, recipe, extra, found) // writes nothing
+plan, err := place.Plan(merged, recipe, extra, found, place.Place{}) // writes nothing
 err = place.Write(plan, "/", "placed.json")           // writes the files, and keeps a list of them
 path, command, err := place.Out(plan, "some/folder")  // or only a file and the command that uses it
 ```
@@ -74,13 +87,13 @@ What does not work yet:
 
 - No test starts Claude Code or Codex. Whether a model follows a text is not tried either.
 - The digests of plugins and apps are checked for their form only. They need a library, and nothing is fetched from anywhere.
-- Nobody holds a limit. A profile asks for it, a person's layer may only lower it, and the report says `not_applied`:
+- A limit is held only where something can hold it, and the report says `applied`, `held_by_place` or `not_applied`. A person's layer may only lower it:
 
-| Limit | Who holds it today |
-|---|---|
-| `limits.turns` | Nobody |
-| `limits.minutes` | Nobody |
-| `limits.model_calls` | Nobody |
+| Limit | A person starts the harness | `einherjar run` starts it |
+|---|---|---|
+| `limits.turns` | Nobody | The harness, if it takes the limit as an argument: Claude Code does, Codex does not |
+| `limits.minutes` | Nobody | `einherjar run` |
+| `limits.model_calls` | Nobody | Nobody. A count needs something on the path of the calls, which would then hold your key |
 
 A merge and a plan of the largest profile are measured in [`docs/measurements.md`](docs/measurements.md).
 
@@ -183,10 +196,11 @@ A harness is described by a recipe, a file in the form of [Aviary](https://githu
 | `instructions_args` | How the harness takes a file of instructions, with `{file}` |
 | `skills_path` | The folder where the harness reads skills. Without it, the one of the recipe's `files.skill` holds |
 | `run_args` | How it starts without a person, with `{prompt}` |
+| `turns_args`, `turns_needs` | How it takes a limit of turns, with `{turns}`, and with which of the `run_args` it holds the limit |
 
 [`testdata/recipes`](testdata/recipes) holds the recipes of Claude Code and Codex. **No harness was started by a test:** the tests compare files and arguments.
 
-- The report has a line for each part of the profile: `applied`, or `not_applied` with the reason. Limits are not applied yet, plugins and apps have the reason `needs_library`, and the default and the cases are not for a harness.
+- The report has a line for each part of the profile: `applied`, or `not_applied` with the reason. A limit that nobody holds is `not_applied`, plugins and apps have the reason `needs_library`, and the default and the cases are not for a harness.
 - Skills are written with the bytes that were checked. A file may run exactly when it begins with `#!`, whatever it may in the folder of the team. A plan that cannot place the instructions and every skill is refused before the first change, and a new version takes the place of the whole folder of a skill.
 - `Write` keeps a list of what it wrote. It replaces and removes only files of that list whose bytes are still its own. When a call is stopped in the middle, the next one removes what it left.
 - A recipe and its small file may hold only the lists of arguments in [`place/arguments.go`](place/arguments.go): for the model, the effort, the instructions and the start without a person. So none comes in that could open the sandbox of a harness, widen its rights or skip its questions, whatever a recipe says.
@@ -195,6 +209,7 @@ A harness is described by a recipe, a file in the form of [Aviary](https://githu
 |---|---|
 | `recipe_invalid` | The recipe or the small file is not valid, or holds an argument that is not allowed |
 | `cannot_apply` | The recipe does not say where the harness reads instructions or skills, the text is over 1 MiB, the instructions would stand in the folder of a skill, the file system does not keep two names of a skill apart, or `--out` is asked for a profile with skills, which a file of instructions cannot carry |
+| `no_room` | The text is longer than the file of instructions may be at this place |
 | `target_exists` | A file that is not on the list, or a folder, stands where the file should go, or in the folder of a skill |
 | `target_changed` | A file of the list was changed by somebody else |
 | `target_is_link` | A link stands in the path |
