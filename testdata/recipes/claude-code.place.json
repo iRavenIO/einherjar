@@ -1,0 +1,4 @@
+{
+  "instructions_args": ["--append-system-prompt-file", "{file}"],
+  "run_args": ["-p", "--", "{prompt}"]
+}

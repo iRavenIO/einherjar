@@ -2,22 +2,26 @@
 
 A library and a command for the profiles of Odin. A profile is the definition of an agent: what it is told, which model it asks for, which limits it asks for.
 
-**It is being built.** Einherjar is not a service: it has no server, no database and no key. Today two packages work: one reads a profile from a folder and refuses everything that the form does not allow, the other merges the layers. There is no command yet.
+**It is being built.** Einherjar is not a service: it has no server, no database and no key. Today three packages work: one reads a profile from a folder and refuses everything that the form does not allow, one merges the layers, and one writes the result where a harness reads it. There is no command yet.
 
 ## What works
 
-Two Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers. They import the standard library only.
+Three Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers, `place` writes the result for a harness. They import the standard library only.
 
 ```go
 layer, err := profile.Read("profiles/code-reviewer") // the layer, or the first fault
 faults := profile.Check("profiles/code-reviewer")    // every fault
 
 merged, err := layers.Merge(bases, layer, person) // person may be nil
+
+recipe, extra, err := place.ReadRecipe("recipes/codex.json")
+plan, err := place.Plan(merged, recipe, extra)       // writes nothing
+err = place.Write(plan, "/", "placed.json")          // writes the files, and keeps a list of them
+path, command, err := place.Out(plan, "some/folder") // or only a file and the command that uses it
 ```
 
 ## What comes next
 
-- A plan of what to write where, so that a harness reads the profile, with a report of what the harness did not take.
 - The command `einherjar`.
 
 ## The form of a layer
@@ -80,6 +84,34 @@ The order is fixed: the bases by name, the profile, the person's layer. The same
 | `base_twice`, `wrong_kind` | The caller gave two bases of one name, or a layer of the wrong kind |
 
 [`testdata/vectors`](testdata/vectors) holds examples as plain JSON, for libraries in other languages.
+
+## The place
+
+A harness is described by a recipe, a file in the form of [Aviary](https://github.com/iRavenIO/aviary). No name of a harness stands in the code. Beside a recipe may lie a small file `<id>.place.json`:
+
+| Key | Holds |
+|---|---|
+| `guide_overrides` | Files that make the harness skip its instructions. With one of them nothing is written |
+| `guide_override_env` | Variables that do the same. They are read, and nothing acts on them yet |
+| `instructions_args` | How the harness takes a file of instructions, with `{file}` |
+| `run_args` | How it starts without a person, with `{prompt}` |
+
+[`testdata/recipes`](testdata/recipes) holds the recipes of Claude Code and Codex. **No harness was started by a test:** the tests compare files and arguments.
+
+- The report has a line for each part of the profile: `applied`, or `not_applied` with the reason. Limits, skills, plugins and apps are not applied yet; the default and the cases are not for a harness.
+- `Write` keeps a list of what it wrote. It replaces and removes only files of that list whose bytes are still its own.
+- A recipe and its small file may hold only the lists of arguments in [`place/arguments.go`](place/arguments.go): for the model, the effort, the instructions and the start without a person. So none comes in that could open the sandbox of a harness, widen its rights or skip its questions, whatever a recipe says.
+
+| Code | The reason |
+|---|---|
+| `recipe_invalid` | The recipe or the small file is not valid, or holds an argument that is not allowed |
+| `cannot_apply` | The recipe does not say where the harness reads instructions, or the text is over 1 MiB |
+| `target_exists` | A file that is not on the list, or a folder, stands where the file should go |
+| `target_changed` | A file of the list was changed by somebody else |
+| `target_is_link` | A link stands in the path |
+| `override_present` | A file of `guide_overrides` exists |
+| `outside_root` | A path is relative, holds `..` or leaves the root |
+| `list_invalid` | The list of written files is broken |
 
 ## Why a folder is refused
 

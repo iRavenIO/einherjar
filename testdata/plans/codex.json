@@ -1,0 +1,53 @@
+{
+  "profile": "code-reviewer",
+  "guide_path": "~/.codex/AGENTS.md",
+  "text": "===== profile code-reviewer =====\n\nYou review a change before it is pushed.\n\n1. Read the whole change and the code around it.\n2. Look for faults first, then for missing tests. Leave matters of taste out.\n3. Name the file and the line of each fault, and say what to do.\n\nWrite `@Override` and other annotations in back quotes:\n\n```java\n@Override\npublic String toString() { return name; }\n```\n",
+  "command": "codex",
+  "args": [
+    "-c",
+    "model_reasoning_effort=high"
+  ],
+  "run_args": [
+    "exec",
+    "--",
+    "{prompt}"
+  ],
+  "guide_overrides": [
+    "~/.codex/AGENTS.override.md"
+  ],
+  "report": {
+    "recipe": "codex",
+    "version": "0.180.0",
+    "lines": [
+      {
+        "part": "instructions",
+        "word": "applied"
+      },
+      {
+        "part": "model",
+        "word": "not_applied",
+        "reason": "the harness uses its own default"
+      },
+      {
+        "part": "effort",
+        "word": "applied",
+        "value": "high"
+      },
+      {
+        "part": "limits",
+        "word": "not_applied",
+        "reason": "this harness takes no limits on a device"
+      },
+      {
+        "part": "skills",
+        "word": "not_applied",
+        "reason": "this version of Einherjar does not place them"
+      },
+      {
+        "part": "cases",
+        "word": "not_applied",
+        "reason": "they try the text; no harness reads them"
+      }
+    ]
+  }
+}

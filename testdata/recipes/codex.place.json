@@ -1,0 +1,4 @@
+{
+  "guide_overrides": ["~/.codex/AGENTS.override.md"],
+  "run_args": ["exec", "--", "{prompt}"]
+}
