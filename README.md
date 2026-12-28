@@ -2,9 +2,39 @@
 
 A library and a command for the profiles of Odin. A profile is the definition of an agent: what it is told, which model it asks for, which limits it asks for.
 
-**It is being built.** Einherjar is not a service: it has no server, no database and no key. Today three packages work: one reads a profile from a folder and refuses everything that the form does not allow, one merges the layers, and one writes the result where a harness reads it. There is no command yet.
+**It is being built.** Einherjar is not a service: it has no server, no database and no key. Today a team can keep its profiles as folders in Git, and the command `einherjar` makes, checks, merges and places them, without a network. There is no release yet.
 
-## What works
+## The command
+
+```sh
+git clone https://github.com/iRavenIO/einherjar && cd einherjar && make build
+bin/einherjar help
+```
+
+A repository of a team has two folders. Each folder below them is a layer in the form that this page describes:
+
+- `profiles/<name>/`: one agent.
+- `bases/<name>/`: standing instructions. **Every folder below `bases/` holds for everybody who uses the repository.**
+
+Your own layers lie in `einherjar/person/<any name>/` below your configuration folder (`~/.config` on Linux, `~/Library/Application Support` on a Mac). The key `for` of each says which profile it is for, and `*` is for all. Two layers for one profile are a fault.
+
+| Command | Does |
+|---|---|
+| `einherjar init <name> [--from <folder>]` | Writes `profiles/<name>/` from an example, or as a copy of another profile |
+| `einherjar check [<folder>]` | Names every fault of one folder, or of all profiles and bases |
+| `einherjar show <name>` | Shows what the agent gets, each part with its layer, and the size |
+| `einherjar diff <name> --against <folder>` | Shows what changes when the profile in the folder takes the place of this one |
+| `einherjar place <name> --recipe <file> [--root <folder>]` | Writes the instructions where the harness reads them, and says what the harness does not take. The root is `/` if you give none |
+| `einherjar place <name> --recipe <file> --out <folder>` | Writes the instructions to a folder and prints the command that starts the harness with them, if the recipe says how |
+
+- `--repository <folder>` says where `profiles/` and `bases/` lie. Without it, it is the current folder.
+- `--no-person` leaves your own layer out, and the command says so. A layer with a fault is never left out by itself: it stops the command.
+- `--json` prints for programs.
+- The exit status is 0, 1 for a fault, and 2 for a wrong call.
+
+The model and the effort reach a harness as arguments only, so `place` prints the command to start it with.
+
+## The packages
 
 Three Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers, `place` writes the result for a harness. They import the standard library only.
 
@@ -22,7 +52,7 @@ path, command, err := place.Out(plan, "some/folder") // or only a file and the c
 
 ## What comes next
 
-- The command `einherjar`.
+- Skills, plugins and apps at the place, limits that somebody holds, and a way to try the cases.
 
 ## The form of a layer
 

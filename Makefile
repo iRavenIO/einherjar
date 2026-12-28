@@ -2,6 +2,7 @@
 
 build:
 	go build ./...
+	go build -o bin/einherjar ./cmd/einherjar
 
 check:
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "not formatted:"; echo "$$out"; exit 1; fi
