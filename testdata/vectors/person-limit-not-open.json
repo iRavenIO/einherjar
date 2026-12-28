@@ -1,0 +1,32 @@
+{
+  "about": "A limit needs the key limits to be open.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "limits": {
+        "turns": 60
+      },
+      "open": [
+        "model"
+      ]
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*",
+      "limits": {
+        "turns": 10
+      }
+    }
+  },
+  "fault": {
+    "code": "not_open",
+    "key": "limits"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "about": "A person changes the effort that the profile opens.",
+  "bases": [
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "acme",
+        "description": "Standing instructions."
+      },
+      "instructions": "Never paste customer data.\n"
+    }
+  ],
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "model": {
+        "effort": "high"
+      },
+      "open": [
+        "model.effort"
+      ]
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "code-reviewer",
+      "model": {
+        "effort": "low"
+      }
+    }
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== base acme =====\n\nNever paste customer data.\n\n===== profile code-reviewer =====\n\nReview the diff.\n",
+    "bytes": 103,
+    "blocks": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "acme"
+        },
+        "text": "Never paste customer data.\n"
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      }
+    ],
+    "model": {
+      "effort": {
+        "value": "low",
+        "source": {
+          "kind": "person"
+        }
+      }
+    },
+    "limits": {}
+  }
+}

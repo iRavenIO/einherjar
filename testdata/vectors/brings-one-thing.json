@@ -1,0 +1,203 @@
+{
+  "about": "A layer that brings one thing only is carried too.",
+  "bases": [
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "a",
+        "description": "Standing instructions.",
+        "default": "code-reviewer"
+      },
+      "instructions": "A.\n"
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "b",
+        "description": "Standing instructions.",
+        "plugins": [
+          {
+            "name": "linter",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      },
+      "instructions": "B.\n"
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "c",
+        "description": "Standing instructions.",
+        "apps": [
+          {
+            "name": "linter",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      },
+      "instructions": "C.\n"
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "d",
+        "description": "Standing instructions.",
+        "skills": [
+          {
+            "name": "linter",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      },
+      "instructions": "D.\n"
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "e",
+        "description": "Standing instructions."
+      },
+      "instructions": "E.\n",
+      "cases": {
+        "schema": 1,
+        "cases": [
+          {
+            "name": "brief",
+            "prompt": "Say yes.",
+            "must": [
+              "yes"
+            ],
+            "runs": 1
+          }
+        ]
+      }
+    }
+  ],
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change."
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== base a =====\n\nA.\n\n===== base b =====\n\nB.\n\n===== base c =====\n\nC.\n\n===== base d =====\n\nD.\n\n===== base e =====\n\nE.\n\n===== profile code-reviewer =====\n\nReview the diff.\n",
+    "bytes": 172,
+    "blocks": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "a"
+        },
+        "text": "A.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "b"
+        },
+        "text": "B.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "c"
+        },
+        "text": "C.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "d"
+        },
+        "text": "D.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "e"
+        },
+        "text": "E.\n"
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      }
+    ],
+    "model": {},
+    "limits": {},
+    "brings": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "a"
+        },
+        "default": "code-reviewer"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "b"
+        },
+        "plugins": [
+          {
+            "name": "linter",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "c"
+        },
+        "apps": [
+          {
+            "name": "linter",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "d"
+        },
+        "skills": [
+          {
+            "name": "linter",
+            "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "e"
+        },
+        "cases": [
+          {
+            "name": "brief",
+            "prompt": "Say yes.",
+            "must": [
+              "yes"
+            ],
+            "runs": 1
+          }
+        ]
+      }
+    ]
+  }
+}

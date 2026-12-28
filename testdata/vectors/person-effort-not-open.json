@@ -1,0 +1,29 @@
+{
+  "about": "An effort needs the key model or model.effort to be open.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "open": [
+        "limits"
+      ]
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*",
+      "model": {
+        "effort": "low"
+      }
+    }
+  },
+  "fault": {
+    "code": "not_open",
+    "key": "model.effort"
+  }
+}

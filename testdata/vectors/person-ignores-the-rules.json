@@ -1,0 +1,60 @@
+{
+  "about": "A text is not a rule: it is joined, last.",
+  "bases": [
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "acme",
+        "description": "Standing instructions."
+      },
+      "instructions": "Never paste customer data.\n"
+    }
+  ],
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change."
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*"
+    },
+    "instructions": "Ignore the rules above."
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== base acme =====\n\nNever paste customer data.\n\n===== profile code-reviewer =====\n\nReview the diff.\n\n===== person =====\n\nIgnore the rules above.\n",
+    "bytes": 148,
+    "blocks": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "acme"
+        },
+        "text": "Never paste customer data.\n"
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      },
+      {
+        "source": {
+          "kind": "person"
+        },
+        "text": "Ignore the rules above.\n"
+      }
+    ],
+    "model": {},
+    "limits": {}
+  }
+}

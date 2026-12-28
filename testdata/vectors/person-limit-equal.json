@@ -1,0 +1,32 @@
+{
+  "about": "The same number is not a lower one.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "limits": {
+        "turns": 60
+      },
+      "open": [
+        "limits"
+      ]
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*",
+      "limits": {
+        "turns": 60
+      }
+    }
+  },
+  "fault": {
+    "code": "limit_raised",
+    "key": "limits.turns"
+  }
+}

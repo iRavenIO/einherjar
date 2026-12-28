@@ -9,11 +9,11 @@ import (
 // Case is one trial of a layer's text: a prompt, and what the answer must hold or must not hold. This package only
 // reads it. A case is text from a stranger like any other: nothing in it is run or used as a path.
 type Case struct {
-	Name    string
-	Prompt  string
-	Must    []string
-	MustNot []string
-	Runs    int
+	Name    string   `json:"name"`
+	Prompt  string   `json:"prompt"`
+	Must    []string `json:"must,omitempty"`
+	MustNot []string `json:"must_not,omitempty"`
+	Runs    int      `json:"runs"`
 }
 
 const (

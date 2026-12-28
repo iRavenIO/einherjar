@@ -1,0 +1,23 @@
+{
+  "about": "A layer for another profile is refused.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change."
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "writer"
+    },
+    "instructions": "Answer in German.\n"
+  },
+  "fault": {
+    "code": "not_for_this_profile"
+  }
+}

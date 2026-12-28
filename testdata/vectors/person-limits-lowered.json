@@ -1,0 +1,67 @@
+{
+  "about": "A person lowers each limit.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "limits": {
+        "turns": 60,
+        "minutes": 30,
+        "model_calls": 300
+      },
+      "open": [
+        "limits"
+      ]
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*",
+      "limits": {
+        "turns": 6,
+        "minutes": 3,
+        "model_calls": 30
+      }
+    }
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== profile code-reviewer =====\n\nReview the diff.\n",
+    "bytes": 52,
+    "blocks": [
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      }
+    ],
+    "model": {},
+    "limits": {
+      "turns": {
+        "value": 6,
+        "source": {
+          "kind": "person"
+        }
+      },
+      "minutes": {
+        "value": 3,
+        "source": {
+          "kind": "person"
+        }
+      },
+      "model_calls": {
+        "value": 30,
+        "source": {
+          "kind": "person"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "about": "A person cannot raise the minutes.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "limits": {
+        "turns": 60,
+        "minutes": 30,
+        "model_calls": 300
+      },
+      "open": [
+        "limits"
+      ]
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*",
+      "limits": {
+        "minutes": 31
+      }
+    }
+  },
+  "fault": {
+    "code": "limit_raised",
+    "key": "limits.minutes"
+  }
+}

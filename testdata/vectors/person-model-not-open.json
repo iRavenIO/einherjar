@@ -1,0 +1,44 @@
+{
+  "about": "The profile opens the effort only, so a model's name refuses the whole layer of the person.",
+  "bases": [
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "acme",
+        "description": "Standing instructions."
+      },
+      "instructions": "Never paste customer data.\n"
+    }
+  ],
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "model": {
+        "effort": "high"
+      },
+      "open": [
+        "model.effort"
+      ]
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "person": {
+    "head": {
+      "schema": 1,
+      "kind": "person",
+      "for": "*",
+      "model": {
+        "effort": "low",
+        "name": "small"
+      }
+    }
+  },
+  "fault": {
+    "code": "not_open",
+    "key": "model"
+  }
+}

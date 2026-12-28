@@ -2,20 +2,21 @@
 
 A library and a command for the profiles of Odin. A profile is the definition of an agent: what it is told, which model it asks for, which limits it asks for.
 
-**It is being built.** Einherjar is not a service: it has no server, no database and no key. Today the first package works: it reads a profile from a folder and refuses everything that the form does not allow. There is no command yet.
+**It is being built.** Einherjar is not a service: it has no server, no database and no key. Today two packages work: one reads a profile from a folder and refuses everything that the form does not allow, the other merges the layers. There is no command yet.
 
 ## What works
 
-The Go package `github.com/iRavenIO/einherjar/profile`. It imports the standard library only.
+Two Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers. They import the standard library only.
 
 ```go
 layer, err := profile.Read("profiles/code-reviewer") // the layer, or the first fault
 faults := profile.Check("profiles/code-reviewer")    // every fault
+
+merged, err := layers.Merge(bases, layer, person) // person may be nil
 ```
 
 ## What comes next
 
-- The merge of the layers: the organization, the profile and the person.
 - A plan of what to write where, so that a harness reads the profile, with a report of what the harness did not take.
 - The command `einherjar`.
 
@@ -60,6 +61,25 @@ A profile never decides a right. There is no key for a permission, a hook, a com
 ```
 
 There are at most 32 cases. A `prompt` has 1 to 4096 bytes and follows the rules for the instructions, but an `@` in it passes, since no harness reads it. `must` and `must_not` hold at most 8 texts of 1 to 256 characters each, and one of them is not empty. `runs` is 1 to 10, and 3 when it is not given.
+
+## The merge
+
+The order is fixed: the bases by name, the profile, the person's layer. The same layers give the same bytes on every machine.
+
+- **Texts are joined, never replaced.** Each stands under a line like `===== base acme =====`. The order is not an enforcement: a model reads one text, and a person's text can still talk it out of an earlier one.
+- **A person changes only what the profile opens**, and may only lower a limit.
+- **Skills, plugins, apps, the default and the cases** are carried through as each layer gives them.
+- The result names the layer behind each part.
+
+| Code | The reason |
+|---|---|
+| `not_open` | The person's layer sets a key that the profile does not open. The whole layer is refused |
+| `limit_raised` | The person's layer sets a limit that is not lower than the profile's |
+| `not_for_this_profile` | The person's layer is for another profile |
+| `bases_too_long` | The files `instructions.md` of all bases together are over 8 KiB, in bytes, as they stand and without the headers of the merge |
+| `base_twice`, `wrong_kind` | The caller gave two bases of one name, or a layer of the wrong kind |
+
+[`testdata/vectors`](testdata/vectors) holds examples as plain JSON, for libraries in other languages.
 
 ## Why a folder is refused
 

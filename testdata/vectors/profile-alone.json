@@ -1,0 +1,50 @@
+{
+  "about": "A profile with no other layer.",
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "code-reviewer",
+      "description": "Reviews a change.",
+      "model": {
+        "name": "large"
+      },
+      "limits": {
+        "minutes": 30
+      }
+    },
+    "instructions": "Review the diff.\n"
+  },
+  "result": {
+    "profile": "code-reviewer",
+    "text": "===== profile code-reviewer =====\n\nReview the diff.\n",
+    "bytes": 52,
+    "blocks": [
+      {
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        },
+        "text": "Review the diff.\n"
+      }
+    ],
+    "model": {
+      "name": {
+        "value": "large",
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        }
+      }
+    },
+    "limits": {
+      "minutes": {
+        "value": 30,
+        "source": {
+          "kind": "profile",
+          "name": "code-reviewer"
+        }
+      }
+    }
+  }
+}
