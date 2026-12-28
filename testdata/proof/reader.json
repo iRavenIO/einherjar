@@ -1,0 +1,7 @@
+{
+  "id": "reader",
+  "command": "reader",
+  "guidePath": "/etc/reader/GUIDE.md",
+  "install": { "version": "1" },
+  "launch": { "effortArgs": ["--effort", "{effort}"], "effortLevels": ["low", "high"] }
+}
