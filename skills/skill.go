@@ -30,14 +30,7 @@ type Skill struct {
 	Name   string
 	Digest string
 	Files  []bundle.File
-	Notes  []Note
-}
-
-// Note is a sentence for a person about something that the skill does by itself. It is no fault. Its text comes from
-// the skill, so show it only with its control characters escaped.
-type Note struct {
-	File string `json:"file"`
-	Text string `json:"text"`
+	Facts  Facts
 }
 
 // Fault is the reason why a folder is not taken. Path is below the folder, and is empty for the folder itself. Rule
@@ -73,11 +66,11 @@ func Read(folder string) (*Skill, error) {
 		return nil, err
 	}
 	name := filepath.Base(folder)
-	notes, err := check(files, name)
+	facts, err := check(files, name)
 	if err != nil {
 		return nil, err
 	}
-	return &Skill{name, bundle.Digest(list), files, notes}, nil
+	return &Skill{name, bundle.Digest(list), files, *facts}, nil
 }
 
 func unreadable(path string) error {

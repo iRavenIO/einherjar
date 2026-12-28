@@ -158,10 +158,11 @@ func (c *call) finish(err error) int {
 }
 
 func (c *call) printJSON(value any) error {
-	data, err := json.Marshal(value, jsontext.WithIndent("  "))
+	data, err := json.Marshal(value, jsontext.WithIndent("  "), jsontext.AllowInvalidUTF8(true))
 	if err != nil {
 		return err
 	}
+	// A name of a file can hold bytes that are not UTF-8; they come out as U+FFFD.
 	// Beside line feeds between the values, such characters stand in texts only, where JSON can escape them.
 	var out strings.Builder
 	for _, r := range string(data) {

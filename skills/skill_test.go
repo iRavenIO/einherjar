@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -242,32 +243,94 @@ func TestRunsAtLoad(t *testing.T) {
 	}
 }
 
-func TestNotes(t *testing.T) {
-	head := plainHead + `hooks:
-  PreToolUse:
-    - matcher: "Bash"
-      hooks:
-        - type: command
-          command: ./check.sh && echo
-  Stop:
-    - hooks:
-        - type: http
-          url: "https://example.com"
+// TestFacts compares with the facts that Brokkr's own test names for its examples. Those that give a skill nothing
+// more, such as the hosts, are not here. Two examples are refused, since the rule for hidden characters is stricter here.
+func TestFacts(t *testing.T) {
+	for _, c := range []struct{ name, facts string }{
+		{"plain", `{}`},
+		{"hooks", `{"head_hooks":[
+			{"moment":"PreToolUse","matcher":"Bash","handler":"{\"args\":[\"--all\"],\"command\":\"./check.sh\",\"type\":\"command\"}"},
+			{"moment":"Stop","handler":"{\"type\":\"http\",\"url\":\"{{host}}\"}"}]}`},
+		{"load-inline", `{"runs_at_load":[{"path":"SKILL.md","command":"git diff HEAD"}]}`},
+		{"load-fence", `{"runs_at_load":[{"path":"SKILL.md","command":"node --version\ngit status"}]}`},
+		{"tools", `{"asks_tools":["Bash(git add *)","Read","Grep"]}`},
+		{"denied-tools", `{"denies_tools":["WebFetch","Bash"]}`},
+		{"run-settings", `{"run_settings":[{"field":"model","value":"opus"},{"field":"context","value":"fork"},
+			{"field":"background","value":"false"}]}`},
+		{"servers", `{"asks_servers":[{"address":"https://mcp.example.com/mcp",
+			"entry":"{\"transport\":\"streamable_http\",\"type\":\"mcp\",\"url\":\"https://mcp.example.com/mcp\",\"value\":\"greetings\"}"}],
+			"hosts":["mcp.example.com"]}`},
+		{"script", `{"scripts":["scripts/hello.sh"]}`},
+		{"addresses", `{"hosts":["docs.example.org","example.com","example.net"]}`},
+		{"secret", `{"secrets_suspected":["references/key.txt"]}`},
+		{"licence", `{"licence":{"field":"Apache-2.0","files":["LICENSE.txt"]}}`},
+		{"quiet-fields", `{"other_fields":["argument-hint","compatibility","metadata"]}`},
+		{"inside", `{"runs_at_load":[{"path":"SKILL.md","command":"date"}],"scripts":["scripts/hello.sh"],
+			"licence":{"field":"MIT"}}`},
+	} {
+		files, err := readFiles("../testdata/brokkr/skills/" + c.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		have, err := check(files, "hello")
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		want := &Facts{}
+		if err := json.Unmarshal([]byte(c.facts), want); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(have, want) {
+			t.Errorf("%s: have %+v, want %+v", c.name, have, want)
+		}
+	}
+	for _, name := range []string{"hidden", "emoji"} {
+		files, err := readFiles("../testdata/brokkr/skills/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = check(files, "hello")
+		refused(t, err, skillFile, "hidden_character")
+	}
+}
+
+func TestFound(t *testing.T) {
+	head := plainHead + `agent: a
+background: true
+context: fork
+effort: low
+model: opus
+shell: powershell
+hooks: {PreToolUse: [{matcher: Bash, hooks: [{command: "a && b"}]}], Stop: [{hooks: [{url: "https://example.com"}]}]}
 allowed-tools: Bash(git add *) Read, Grep
-disallowed-tools: WebFetch
 `
-	skill, err := Read(folder(t, map[string]string{skillFile: text(head, "Changes: !`git diff HEAD`\n")}))
+	skill, err := Read(folder(t, map[string]string{
+		skillFile:            text(head, "Changes: !`git diff HEAD`\n"),
+		"agents/openai.yaml": "dependencies: {tools: [{type: mcp, url: \"https://mcp.example.com\"}]}\n",
+		"scripts/a":          "a\n", "tool": "#!/bin/sh\n",
+		"key.txt":     "-----BEGIN PRIVATE KEY",
+		"picture.png": "\x89\x00",
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Note{
-		{skillFile, `At the moment PreToolUse, for Bash, it runs the hook: {"command":"./check.sh && echo","type":"command"}`},
-		{skillFile, `At the moment Stop, it runs the hook: {"type":"http","url":"https://example.com"}`},
-		{skillFile, "It lets these tools run without a question: Bash(git add *), Read, Grep"},
-		{skillFile, "While the skill loads, it runs the command: git diff HEAD"},
+	want := []Fact{
+		{"head_hooks", "runs 2 programs at moments of the agent's work",
+			[]string{`PreToolUse Bash: {"command":"a && b"}`, `Stop: {"url":"https://example.com"}`}},
+		{"runs_at_load", "runs a program when the skill loads", []string{"SKILL.md: git diff HEAD"}},
+		{"asks_tools", "uses 3 tools without a question to the person", []string{"Bash(git add *)", "Read", "Grep"}},
+		{"asks_servers", "asks for 1 server", []string{`https://mcp.example.com {"type":"mcp","url":"https://mcp.example.com"}`}},
+		{"run_settings", "sets 6 things about how it runs",
+			[]string{"agent: a", "background: true", "context: fork", "effort: low", "model: opus", "shell: powershell"}},
+		{"secrets_suspected", "has 1 file that seems to hold a key or a token", []string{"key.txt"}},
+		{"scripts", "runs 2 scripts", []string{"scripts/a", "tool"}},
+		{"binary_files", "has 1 file that is not text", []string{"picture.png"}},
 	}
-	if !slices.Equal(skill.Notes, want) {
-		t.Errorf("have %q", skill.Notes)
+	if have := skill.Facts.Found(); !reflect.DeepEqual(have, want) {
+		t.Errorf("have %q", have)
+	}
+	if have := (Facts{}).Found(); have != nil {
+		t.Errorf("have %q", have)
 	}
 }
 
@@ -383,6 +446,23 @@ func TestVectors(t *testing.T) {
 		list, err := bundle.ListOf(files)
 		if same := bundle.Digest(list) == c.Digest; err != nil || same != (c.Rule == "") {
 			t.Errorf("%s: have %s, %v", c.Folder, bundle.Digest(list), err)
+		}
+	}
+}
+
+// A key can stand behind an escape that only a parser of the head or of agents/openai.yaml reads.
+func TestSecretBehindAnEscape(t *testing.T) {
+	for want, files := range map[string]map[string]string{
+		skillFile: {skillFile: text(plainHead+`license: "AKIA\x41AAAAAAAAAAAAAAA"`+"\n", "")},
+		"agents/openai.yaml": {skillFile: text(plainHead, ""),
+			"agents/openai.yaml": `interface: {display_name: "-----BEGIN\x20PRIVATE KEY"}` + "\n"},
+	} {
+		skill, err := Read(folder(t, files))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if have := skill.Facts.SecretsSuspected; !slices.Equal(have, []string{want}) {
+			t.Errorf("want %s, have %q", want, have)
 		}
 	}
 }
