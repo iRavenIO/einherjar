@@ -5,8 +5,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/iRavenIO/brokkr/bundle"
+
 	"github.com/iRavenIO/einherjar/layers"
 	"github.com/iRavenIO/einherjar/profile"
+	"github.com/iRavenIO/einherjar/skills"
 )
 
 // Planned is what must be done so that one harness reads one merged profile.
@@ -22,12 +25,22 @@ type Planned struct {
 	InstructionsArgs []string `json:"instructions_args,omitempty"`
 	GuideOverrides   []string `json:"guide_overrides,omitempty"`
 	GuideOverrideEnv []string `json:"guide_override_env,omitempty"`
-	Report           Report   `json:"report"`
+	// SkillsPath is the folder where the harness reads skills, in the form of GuidePath.
+	SkillsPath string         `json:"skills_path,omitempty"`
+	Skills     []PlannedSkill `json:"skills,omitempty"`
+	Report     Report         `json:"report"`
 }
 
-// Plan writes nothing. Its error is a *Fault: the instructions must be applied, or nothing is, and no
-// argument may open the sandbox of the harness or skip its questions.
-func Plan(merged *layers.Merged, recipe *Recipe, extra *Extra) (*Planned, error) {
+// PlannedSkill is a skill with the bytes that Write writes.
+type PlannedSkill struct {
+	Name   string        `json:"name"`
+	Digest string        `json:"digest"`
+	Files  []bundle.File `json:"-"`
+}
+
+// Plan writes nothing. Its error is a *Fault: the instructions and the skills must be applied, or nothing is, and no
+// argument may open the sandbox of the harness or skip its questions. found holds the skills of the profile by name.
+func Plan(merged *layers.Merged, recipe *Recipe, extra *Extra, found map[string]*skills.Skill) (*Planned, error) {
 	if extra == nil {
 		extra = &Extra{}
 	}
@@ -55,6 +68,9 @@ func Plan(merged *layers.Merged, recipe *Recipe, extra *Extra) (*Planned, error)
 		p.Report.notApplied("limits", "the profile asks for none")
 	} else {
 		p.Report.notApplied("limits", "this harness takes no limits on a device")
+	}
+	if err := p.skills(merged, recipe, extra, found); err != nil {
+		return nil, err
 	}
 	p.brings(merged)
 	if len(extra.RunArgs) == 0 {
@@ -101,21 +117,20 @@ func (p *Planned) effort(merged *layers.Merged, recipe *Recipe, effort string) {
 }
 
 func (p *Planned) brings(merged *layers.Merged) {
-	var skills, plugins, apps, first, cases bool
+	var plugins, apps, first, cases bool
 	for _, bring := range merged.Brings {
-		skills = skills || len(bring.Skills) > 0
 		plugins = plugins || len(bring.Plugins) > 0
 		apps = apps || len(bring.Apps) > 0
 		first = first || bring.Default != ""
 		cases = cases || len(bring.Cases) > 0
 	}
-	const later = "this version of Einherjar does not place them"
+	const library = "needs_library"
 	for _, part := range []struct {
 		name   string
 		given  bool
 		reason string
 	}{
-		{"skills", skills, later}, {"plugins", plugins, later}, {"apps", apps, later},
+		{"plugins", plugins, library}, {"apps", apps, library},
 		{"default", first, "it names the profile that people start with; no harness reads it"},
 		{"cases", cases, "they try the text; no harness reads them"},
 	} {
@@ -123,6 +138,53 @@ func (p *Planned) brings(merged *layers.Merged) {
 			p.Report.notApplied(part.name, part.reason)
 		}
 	}
+}
+
+// skillsPath returns the folder for the skills, or nothing when the recipe names none.
+func skillsPath(recipe *Recipe, extra *Extra) (string, error) {
+	if extra.SkillsPath != "" || recipe.Files.Skill == "" {
+		return extra.SkillsPath, nil
+	}
+	folder, ok := strings.CutSuffix(recipe.Files.Skill, "/{name}/SKILL.md")
+	if !ok || folder == "" {
+		return "", &Fault{Code: CodeRecipe, Message: fmt.Sprintf(
+			`the path of a skill in the recipe %q must end in "/{name}/SKILL.md"`, recipe.ID)}
+	}
+	return folder, nil
+}
+
+func (p *Planned) skills(merged *layers.Merged, recipe *Recipe, extra *Extra, found map[string]*skills.Skill) error {
+	var err error
+	if p.SkillsPath, err = skillsPath(recipe, extra); err != nil || len(merged.Skills) == 0 {
+		return err
+	}
+	cannot := func(format string, args ...any) error {
+		return &Fault{Code: CodeCannotApply, Message: fmt.Sprintf(format, args...)}
+	}
+	if p.SkillsPath == "" {
+		return cannot("the recipe %q does not say where the harness reads skills, and the profile has some", recipe.ID)
+	}
+	var names []string
+	for _, named := range merged.Skills {
+		skill := found[named.Name]
+		if skill == nil {
+			return cannot("the bytes of the skill %q are not here", named.Name)
+		}
+		// The bytes to write are the ones that the profile names, whatever happened to them since they were read.
+		if list, err := bundle.ListOf(skill.Files); err != nil || bundle.Digest(list) != named.Digest {
+			return cannot("the skill %q has other bytes than the profile names", named.Name)
+		}
+		p.Skills = append(p.Skills, PlannedSkill{named.Name, named.Digest, skill.Files})
+		names = append(names, named.Name)
+	}
+	p.Report.applied("skills", strings.Join(names, ", "), "")
+	for _, named := range merged.Skills {
+		for _, other := range named.PutAway {
+			p.Report.notApplied("skill "+named.Name, fmt.Sprintf("%s from the %s was put away: the %s names another one first",
+				other.Digest, other.Source, named.Source))
+		}
+	}
+	return nil
 }
 
 func fill(args []string, mark, value string) []string {

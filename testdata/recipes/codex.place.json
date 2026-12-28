@@ -1,4 +1,5 @@
 {
   "guide_overrides": ["~/.codex/AGENTS.override.md"],
+  "skills_path": "~/.agents/skills",
   "run_args": ["exec", "--", "{prompt}"]
 }

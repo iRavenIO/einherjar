@@ -13,7 +13,7 @@ import (
 
 const (
 	fixtures = "../testdata/profiles/"
-	digest   = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	digest   = "sha256:05217f248c490d70d750755111e472971b1e90af45f6628f3589c399b88e8641"
 )
 
 func write(t testing.TB, name, head, instructions string) string {

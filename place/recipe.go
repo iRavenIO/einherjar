@@ -51,7 +51,10 @@ type Recipe struct {
 		Version string `json:"version"`
 	} `json:"install"`
 	GuidePath string `json:"guidePath"`
-	Launch    struct {
+	Files     struct {
+		Skill string `json:"skill"` // <folder>/{name}/SKILL.md
+	} `json:"files"`
+	Launch struct {
 		ModelArgs    []string `json:"modelArgs"`
 		EffortArgs   []string `json:"effortArgs"`
 		EffortLevels []string `json:"effortLevels"`
@@ -67,6 +70,8 @@ type Extra struct {
 	InstructionsArgs []string `json:"instructions_args"`
 	// RunArgs start the harness without a person. {prompt} stands for the prompt.
 	RunArgs []string `json:"run_args"`
+	// SkillsPath is the folder with the skills of the harness. It holds before the one of the recipe.
+	SkillsPath string `json:"skills_path"`
 }
 
 const maxRecipe = 1 << 20
@@ -82,7 +87,7 @@ func ReadRecipe(path string) (*Recipe, *Extra, error) {
 	if !idForm.MatchString(recipe.ID) {
 		return nil, nil, &Fault{CodeRecipe, path, `the key "id" must be 1 to 64 of a-z, 0-9 and hyphens`}
 	}
-	texts := append([]string{recipe.Install.Version, recipe.GuidePath}, recipe.Launch.EffortLevels...)
+	texts := append([]string{recipe.Install.Version, recipe.GuidePath, recipe.Files.Skill}, recipe.Launch.EffortLevels...)
 	if slices.ContainsFunc(texts, hasControl) {
 		return nil, nil, &Fault{CodeRecipe, path, "a text holds a character that cannot be printed"}
 	}
@@ -92,7 +97,7 @@ func ReadRecipe(path string) (*Recipe, *Extra, error) {
 			return nil, nil, err
 		}
 	}
-	if slices.ContainsFunc(slices.Concat(extra.GuideOverrides, extra.GuideOverrideEnv), hasControl) {
+	if slices.ContainsFunc(slices.Concat(extra.GuideOverrides, extra.GuideOverrideEnv, []string{extra.SkillsPath}), hasControl) {
 		return nil, nil, &Fault{CodeRecipe, beside, "a text holds a character that cannot be printed"}
 	}
 	if err := checkArguments(recipe, extra); err != nil {

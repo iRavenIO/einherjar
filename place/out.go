@@ -22,6 +22,10 @@ func Out(plan *Planned, folder string) (path string, command []string, err error
 }
 
 func out(plan *Planned, folder string) (path string, command []string, err error) {
+	if len(plan.Skills) > 0 {
+		return "", nil, &Fault{Code: CodeCannotApply, Path: folder,
+			Message: "a file of instructions cannot carry the skills of the profile"}
+	}
 	if folder, err = filepath.Abs(folder); err != nil {
 		return "", nil, err
 	}

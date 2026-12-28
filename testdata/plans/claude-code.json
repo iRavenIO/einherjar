@@ -18,6 +18,13 @@
     "--append-system-prompt-file",
     "{file}"
   ],
+  "skills_path": "~/.claude/skills",
+  "skills": [
+    {
+      "name": "review-checklist",
+      "digest": "sha256:05217f248c490d70d750755111e472971b1e90af45f6628f3589c399b88e8641"
+    }
+  ],
   "report": {
     "recipe": "claude-code",
     "version": "2.1.358",
@@ -43,8 +50,8 @@
       },
       {
         "part": "skills",
-        "word": "not_applied",
-        "reason": "this version of Einherjar does not place them"
+        "word": "applied",
+        "value": "review-checklist"
       },
       {
         "part": "cases",

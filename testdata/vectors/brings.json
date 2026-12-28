@@ -210,6 +210,33 @@
           }
         ]
       }
+    ],
+    "skills": [
+      {
+        "name": "style",
+        "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "source": {
+          "kind": "base",
+          "name": "tools"
+        }
+      },
+      {
+        "name": "checklist",
+        "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "source": {
+          "kind": "base",
+          "name": "tools"
+        },
+        "put_away": [
+          {
+            "digest": "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+            "source": {
+              "kind": "profile",
+              "name": "code-reviewer"
+            }
+          }
+        ]
+      }
     ]
   }
 }

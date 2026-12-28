@@ -89,10 +89,13 @@ func values(m *layers.Merged) []value {
 	if v := m.Limits.ModelCalls; v != nil {
 		add("limits.model_calls", v.Value, v.Source)
 	}
-	for _, b := range m.Brings {
-		for _, part := range b.Skills {
-			add("skill", part.Name+" "+part.Digest, b.Source)
+	for _, s := range m.Skills {
+		add("skill", s.Name+" "+s.Digest, s.Source)
+		for _, other := range s.PutAway {
+			add("skill put away", s.Name+" "+other.Digest, other.Source)
 		}
+	}
+	for _, b := range m.Brings {
 		for _, part := range b.Plugins {
 			add("plugin", part.Name+" "+part.Digest, b.Source)
 		}

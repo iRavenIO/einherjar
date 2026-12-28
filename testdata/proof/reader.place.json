@@ -1,1 +1,1 @@
-{ "instructions_args": ["--append-system-prompt-file", "{file}"] }
+{ "instructions_args": ["--append-system-prompt-file", "{file}"], "skills_path": "/etc/reader/skills" }

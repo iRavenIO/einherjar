@@ -1,7 +1,6 @@
 package place
 
 import (
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/jsontext"
@@ -10,8 +9,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -23,6 +24,10 @@ type written struct {
 	SHA256  string `json:"sha256"`
 	Before  string `json:"before,omitzero"` // what the file held, while it is being replaced
 	Profile string `json:"profile"`
+	Folder  string `json:"folder,omitzero"` // of the skill that the file belongs to
+	// Temporary is for a file or a folder with a name of temporaryForm that a call uses until it is done. With Folder
+	// it is the old folder of that skill, moved aside.
+	Temporary bool `json:"temporary,omitzero"`
 }
 
 type list struct {
@@ -32,30 +37,71 @@ type list struct {
 
 const (
 	listSchema = 1
-	maxList    = 1 << 20
-	maxTarget  = 1 << 20
+	maxText    = 1 << 20
+	maxFile    = 16 << 20 // as large as a whole skill can be
+	maxList    = 16 << 20
 )
 
 // Write writes the plan on a person's own machine. The paths of the plan are resolved below root, and ~ is the
 // person's home below root. state is the file with the list of what Write wrote. Files that the list names for
-// another profile are removed first. A *Fault means that nothing was written or removed.
+// another profile are removed, and so are the files of an earlier skill of this one. A *Fault means that no file of
+// the plan was written and none was removed.
 func Write(plan *Planned, root, state string) error {
-	return plain(write(plan, root, state))
+	return plain(write(plan, root, state, func(string) {}))
 }
 
-func write(plan *Planned, root, state string) (err error) {
+// writer is one call of Write.
+type writer struct {
+	base, state string
+	profile     string
+	guide       string // relative to the root
+	text        []byte
+	have        string    // the digest of the instructions that are there now
+	known       []written // the entry of those instructions
+	temporary   string    // the path of the new instructions, beside the old ones
+	folders     []folder
+
+	listed  []written // every entry before the call
+	keep    []written // of other harnesses and other roots
+	remove  []written // of another profile, and of skills that the plan does not name
+	present []written // those of remove that are still there
+	old     []written // in the folders of the plan's skills
+	stale   []written // the temporary ones of a call that was stopped
+	made    []string
+	// committed says that the list holds every file of this call.
+	committed bool
+}
+
+// write calls at before each step. A test stops there, as a machine does that goes off.
+func write(plan *Planned, root, state string, at func(step string)) error {
+	w := &writer{state: state, profile: plan.Profile, text: []byte(plan.Text)}
+	if err := w.check(plan, root); err != nil {
+		return err
+	}
+	if err := w.run(at); err != nil {
+		w.undo()
+		if w.committed {
+			return stopped(err)
+		}
+		return err
+	}
+	return nil
+}
+
+// check looks at everything before the first change.
+func (w *writer) check(plan *Planned, root string) error {
 	base, err := filepath.Abs(root)
 	if err != nil {
 		return err
 	}
-	if base, err = filepath.EvalSymlinks(base); err != nil {
+	if w.base, err = filepath.EvalSymlinks(base); err != nil {
 		return err
 	}
-	data := []byte(plan.Text)
-	if len(data) > maxTarget {
-		return &Fault{Code: CodeCannotApply, Message: fmt.Sprintf("the text is over %d bytes", maxTarget)}
+	base = w.base
+	if len(plan.Text) > maxText {
+		return &Fault{Code: CodeCannotApply, Message: fmt.Sprintf("the text is over %d bytes", maxText)}
 	}
-	known, err := readList(state)
+	known, err := readList(w.state)
 	if err != nil {
 		return err
 	}
@@ -69,94 +115,270 @@ func write(plan *Planned, root, state string) (err error) {
 			return &Fault{CodeOverride, filepath.Join(base, path), "with this file the harness does not read the instructions"}
 		}
 	}
-	guide, err := below(plan.GuidePath)
-	if err != nil {
+	if w.guide, err = below(plan.GuidePath); err != nil {
+		return err
+	}
+	w.temporary = filepath.Join(filepath.Dir(w.guide), temporaryName())
+	skillsAt := ""
+	if plan.SkillsPath != "" {
+		if skillsAt, err = below(plan.SkillsPath); err != nil {
+			return err
+		}
+	}
+	if w.folders, err = foldersOf(plan, w.guide, skillsAt); err != nil {
 		return err
 	}
 
-	// Look at everything before the first change.
-	target := filepath.Join(base, guide)
-	have, err := digestOf(base, guide)
-	if err != nil {
+	w.listed = known.Files
+	listed := map[string]written{}
+	digests := map[string][]string{}
+	for _, f := range known.Files {
+		listed[f.Path] = f
+		lower := strings.ToLower(f.Path)
+		digests[lower] = append(digests[lower], f.SHA256, f.Before)
+	}
+	guide := filepath.Join(base, w.guide)
+	if w.have, err = digestOf(base, w.guide); err != nil {
 		return err
 	}
-	place := slices.IndexFunc(known.Files, func(f written) bool { return f.Path == target })
+	f, isListed := listed[guide]
 	switch {
-	case have != "" && place < 0:
-		return &Fault{CodeExists, target, "the file is not one that this command wrote"}
-	case have != "" && !known.Files[place].holds(have):
-		return changedFault(target)
+	case w.have != "" && !isListed:
+		return &Fault{CodeExists, guide, "the file is not one that this command wrote"}
+	case w.have != "" && !f.holds(w.have):
+		return changedFault(guide)
 	}
-	var keep, remove []written
+	for i := range w.folders {
+		f := &w.folders[i]
+		if f.have, f.exists, err = look(base, f.path, listed); err != nil {
+			return err
+		}
+	}
 	for _, f := range known.Files {
 		inside, err := filepath.Rel(base, f.Path)
-		if f.Path == target {
+		ours := err == nil && filepath.IsLocal(inside)
+		switch {
+		case f.Path == guide:
+			w.known = []written{f}
+			continue
+		case ours && f.Temporary:
+			if f.Folder != "" {
+				if err := onlyListed(base, inside, f.Folder, listed); err != nil {
+					return err
+				}
+			}
+			w.stale = append(w.stale, f)
+			continue
+		case ours && slices.ContainsFunc(w.folders, func(at folder) bool { return within(at.path, inside) }):
+			w.old = append(w.old, f)
+			continue
+		case !ours, f.Temporary, f.Profile == w.profile &&
+			(f.Folder == "" || skillsAt == "" || filepath.Dir(f.Folder) != filepath.Join(base, skillsAt)):
+			w.keep = append(w.keep, f)
 			continue
 		}
-		if err != nil || !filepath.IsLocal(inside) || f.Profile == plan.Profile {
-			keep = append(keep, f)
-			continue
+		now, err := digestOf(base, inside)
+		if fault, ok := errors.AsType[*Fault](err); ok && fault.Code == CodeExists && f.Folder != "" {
+			// A call that was stopped can leave a folder where the skill had a file before, and the reverse.
+			now, err = "", nil
 		}
-		digest, err := digestOf(base, inside)
 		if err != nil {
 			return err
 		}
-		if digest == "" {
-			continue
+		if now != "" {
+			if !f.holds(now) {
+				// After such a call the file can also have the name of the list in other letters.
+				if f.Folder == "" || !slices.Contains(digests[strings.ToLower(f.Path)], now) {
+					return changedFault(f.Path)
+				}
+				f.Before = now
+			}
+			w.present = append(w.present, f)
 		}
-		if !f.holds(digest) {
-			return changedFault(f.Path)
-		}
-		remove = append(remove, f)
+		w.remove = append(w.remove, f)
 	}
+	return nil
+}
 
-	var made []string
-	defer func() {
-		if err != nil {
-			removeFolders(base, made)
+func (w *writer) run(at func(string)) error {
+	at("sweep")
+	for _, f := range w.stale {
+		if err := w.sweep(f.Path); err != nil {
+			return err
 		}
-	}()
-	folder, err := descend(base, filepath.Dir(guide), &made)
+	}
+	// The list names each temporary file before it is made, so the next call removes what this one leaves.
+	before := slices.Concat(w.keep, w.remove, w.old, w.known)
+	at("list")
+	if err := writeList(w.state, slices.Concat(before, w.temporaries())); err != nil {
+		return err
+	}
+	at("prepare")
+	for i := range w.folders {
+		if f := &w.folders[i]; !f.same() {
+			if err := f.prepare(w.base, &w.made); err != nil {
+				return err
+			}
+			at("prepared " + f.path)
+		}
+	}
+	folder, err := descend(w.base, filepath.Dir(w.guide), &w.made)
 	if err != nil {
 		return err
 	}
 	defer folder.Close()
-	temporary, err := writeBeside(folder, data, 0o644)
-	if err != nil {
+	if err := writeNew(folder, filepath.Base(w.temporary), w.text, 0o644); err != nil {
 		return err
 	}
-	defer func() {
-		if err != nil {
-			folder.Remove(temporary)
-		}
-	}()
-	if now, err := digestOf(base, guide); err != nil {
-		return err
-	} else if now != have {
-		return changedFault(target)
-	}
-	// From here on the list names every file that this command wrote or is about to write, with the old bytes and the
-	// new ones. So a stop at any place leaves files that the next call knows as its own.
-	entry := written{Path: target, SHA256: digest(data), Before: have, Profile: plan.Profile}
-	if err := writeList(state, append(slices.Concat(keep, remove), entry)); err != nil {
+	at("look")
+	if err := w.guideUnchanged(); err != nil {
 		return err
 	}
-	for _, f := range remove {
-		if err := removeFile(base, f); err != nil {
+	for i := range w.folders {
+		if err := w.folders[i].unchanged(w.base, w.folders[i].path); err != nil {
 			return err
 		}
 	}
-	if now, err := digestOf(base, guide); err != nil {
-		return stopped(err)
-	} else if now != have {
-		return stopped(changedFault(target))
-	}
-	if err := folder.Rename(temporary, filepath.Base(guide)); err != nil {
+	// From here on the list names every file that this command wrote or is about to write, with the old bytes and the
+	// new ones. So a stop at any place leaves files that the next call knows as its own.
+	entries := w.entries()
+	if err := writeList(w.state, slices.Concat(w.keep, w.remove, w.withoutNew(entries), entries, w.temporaries())); err != nil {
 		return err
 	}
-	made = nil
-	entry.Before = ""
-	return writeList(state, append(keep, entry))
+	w.committed = true
+	at("remove")
+	for _, f := range w.present {
+		if err := removeFile(w.base, f); err != nil {
+			return err
+		}
+	}
+	at("put")
+	for i := range w.folders {
+		if f := &w.folders[i]; !f.same() {
+			if err := f.put(w.base, at); err != nil {
+				return err
+			}
+			at("put " + f.path)
+		}
+	}
+	// The instructions come last, since they can speak of the skills.
+	if err := w.guideUnchanged(); err != nil {
+		return err
+	}
+	if err := folder.Rename(filepath.Base(w.temporary), filepath.Base(w.guide)); err != nil {
+		return err
+	}
+	at("empty")
+	for _, f := range w.remove {
+		if f.Folder != "" {
+			removeEmpty(w.base, filepath.Dir(f.Path), f.Folder)
+		}
+	}
+	at("last")
+	for i := range entries {
+		entries[i].Before = ""
+	}
+	return writeList(w.state, slices.Concat(w.keep, entries))
+}
+
+// undo removes what the call made and did not put in its place.
+func (w *writer) undo() {
+	clean := w.sweep(filepath.Join(w.base, w.temporary)) == nil
+	for _, f := range w.folders {
+		clean = w.sweep(filepath.Join(w.base, f.beside(f.temporary))) == nil && clean
+	}
+	removeFolders(w.base, w.made)
+	if _, err := os.Lstat(w.state); err == nil && clean && !w.committed {
+		writeList(w.state, w.listed)
+	}
+}
+
+// temporaries returns an entry for each name that the call uses until it is done.
+func (w *writer) temporaries() []written {
+	entry := func(name, folder string) written {
+		return written{Path: filepath.Join(w.base, name), Profile: w.profile, Folder: folder, Temporary: true}
+	}
+	entries := []written{entry(w.temporary, "")}
+	for _, f := range w.folders {
+		if !f.same() {
+			entries = append(entries, entry(f.beside(f.temporary), ""), entry(f.beside(f.aside), filepath.Join(w.base, f.path)))
+		}
+	}
+	return entries
+}
+
+// entries returns an entry for each file of the plan.
+func (w *writer) entries() []written {
+	entries := []written{{Path: filepath.Join(w.base, w.guide), SHA256: digest(w.text), Before: w.have, Profile: w.profile}}
+	for _, f := range w.folders {
+		at := filepath.Join(w.base, f.path)
+		for _, name := range slices.Sorted(maps.Keys(f.want)) {
+			entries = append(entries, written{Path: filepath.Join(at, filepath.FromSlash(name)), SHA256: f.want[name].digest,
+				Before: f.have[name].digest, Profile: w.profile, Folder: at})
+		}
+	}
+	return entries
+}
+
+// withoutNew returns the old entries whose path is not one of the new ones.
+func (w *writer) withoutNew(entries []written) []written {
+	paths := map[string]bool{}
+	for _, f := range entries {
+		paths[f.Path] = true
+	}
+	return slices.DeleteFunc(slices.Clone(w.old), func(f written) bool { return paths[f.Path] })
+}
+
+func (w *writer) guideUnchanged() error {
+	now, err := digestOf(w.base, w.guide)
+	if err == nil && now != w.have {
+		return changedFault(filepath.Join(w.base, w.guide))
+	}
+	return err
+}
+
+// sweep removes a temporary file or folder of this command.
+func (w *writer) sweep(path string) error {
+	inside, err := filepath.Rel(w.base, path)
+	if err != nil {
+		return err
+	}
+	folder, err := descend(w.base, filepath.Dir(inside), nil)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer folder.Close()
+	return folder.RemoveAll(filepath.Base(inside))
+}
+
+// removeEmpty removes the folder at path and those above it up to top, as long as they are empty.
+func removeEmpty(base, path, top string) {
+	for {
+		inside, err := filepath.Rel(top, path)
+		if err != nil || !filepath.IsLocal(inside) {
+			return
+		}
+		if inside, err = filepath.Rel(base, path); err != nil {
+			return
+		}
+		if err := removeAt(base, inside); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return
+		}
+		path = filepath.Dir(path)
+	}
+}
+
+// removeAt removes a file or an empty folder and follows no link.
+func removeAt(base, inside string) error {
+	folder, err := descend(base, filepath.Dir(inside), nil)
+	if err != nil {
+		return err
+	}
+	defer folder.Close()
+	return folder.Remove(filepath.Base(inside))
 }
 
 func changedFault(path string) error {
@@ -276,7 +498,7 @@ func digestOf(base, inside string) (string, error) {
 		return "", linkFault(path)
 	}
 	hash := sha256.New()
-	if _, err := io.Copy(hash, io.LimitReader(file, maxTarget+1)); err != nil {
+	if _, err := io.Copy(hash, io.LimitReader(file, maxFile+1)); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(hash.Sum(nil)), nil
@@ -289,60 +511,43 @@ func removeFile(base string, f written) error {
 		return err
 	}
 	now, err := digestOf(base, inside)
-	if err != nil {
-		return stopped(err)
-	}
-	if now == "" {
-		return nil
+	if err != nil || now == "" {
+		return err
 	}
 	if !f.holds(now) {
-		return stopped(changedFault(f.Path))
+		return changedFault(f.Path)
 	}
-	folder, err := descend(base, filepath.Dir(inside), nil)
-	if err != nil {
-		return stopped(err)
-	}
-	defer folder.Close()
-	return folder.Remove(filepath.Base(inside))
+	return removeAt(base, inside)
 }
 
 // stopped turns a fault into another error, since files may be gone by now.
 func stopped(err error) error {
-	return fmt.Errorf("stopped before the new file was in its place; files of the profile before may be gone: %s", err)
+	return fmt.Errorf("stopped before every new file was in its place; files of the profile before may be gone: %s", err)
 }
 
 // removeFolders removes the folders that a call made, the deepest first, if they are empty.
 func removeFolders(base string, made []string) {
 	for _, path := range slices.Backward(made) {
-		inside, err := filepath.Rel(base, path)
-		if err != nil {
-			return
-		}
-		folder, err := descend(base, filepath.Dir(inside), nil)
-		if err != nil {
-			return
-		}
-		err = folder.Remove(filepath.Base(inside))
-		folder.Close()
-		if err != nil {
-			return
+		if inside, err := filepath.Rel(base, path); err == nil {
+			removeAt(base, inside)
 		}
 	}
 }
 
-// writeBeside writes data to a new file in folder and returns its name.
-func writeBeside(folder *os.Root, data []byte, mode fs.FileMode) (string, error) {
-	name := ".einherjar-" + rand.Text()
+// temporaryForm is the form of the names of temporaryName.
+var temporaryForm = regexp.MustCompile(`^\.einherjar-[A-Z2-7]{26}$`)
+
+// writeNew writes data to a new file in folder.
+func writeNew(folder *os.Root, name string, data []byte, mode fs.FileMode) error {
 	file, err := folder.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
-		return "", err
+		return err
 	}
 	_, err = file.Write(data)
 	if err = errors.Join(err, file.Sync(), file.Close()); err != nil {
 		folder.Remove(name)
-		return "", err
 	}
-	return name, nil
+	return err
 }
 
 func readList(state string) (*list, error) {
@@ -369,6 +574,9 @@ func readList(state string) (*list, error) {
 			return nil, &Fault{CodeList, state, fmt.Sprintf("the path %q is not a plain one or stands twice", f.Path)}
 		}
 		seen[f.Path] = true
+		if f.Temporary && !temporaryForm.MatchString(filepath.Base(f.Path)) {
+			return nil, &Fault{CodeList, state, fmt.Sprintf("the path %q is not one of a temporary file", f.Path)}
+		}
 	}
 	return known, nil
 }
@@ -393,8 +601,8 @@ func writeList(state string, files []written) error {
 }
 
 func replace(folder *os.Root, name string, data []byte, mode fs.FileMode) error {
-	temporary, err := writeBeside(folder, data, mode)
-	if err != nil {
+	temporary := temporaryName()
+	if err := writeNew(folder, temporary, data, mode); err != nil {
 		return err
 	}
 	if err := folder.Rename(temporary, name); err != nil {

@@ -1,0 +1,186 @@
+{
+  "about": "The skills are joined by name. The earliest layer's digest holds, and each other digest is named with its layer.",
+  "bases": [
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "b",
+        "description": "A layer.",
+        "skills": [
+          {
+            "name": "two",
+            "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          {
+            "name": "one",
+            "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+          }
+        ]
+      },
+      "instructions": "B.\n"
+    },
+    {
+      "head": {
+        "schema": 1,
+        "kind": "base",
+        "name": "a",
+        "description": "A layer.",
+        "skills": [
+          {
+            "name": "one",
+            "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        ]
+      },
+      "instructions": "A.\n"
+    }
+  ],
+  "profile": {
+    "head": {
+      "schema": 1,
+      "kind": "profile",
+      "name": "p",
+      "description": "A layer.",
+      "skills": [
+        {
+          "name": "one",
+          "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "name": "two",
+          "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+        },
+        {
+          "name": "three",
+          "digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+        }
+      ]
+    },
+    "instructions": "P.\n"
+  },
+  "result": {
+    "profile": "p",
+    "text": "===== base a =====\n\nA.\n\n===== base b =====\n\nB.\n\n===== profile p =====\n\nP.\n",
+    "bytes": 74,
+    "blocks": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "a"
+        },
+        "text": "A.\n"
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "b"
+        },
+        "text": "B.\n"
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "p"
+        },
+        "text": "P.\n"
+      }
+    ],
+    "model": {},
+    "limits": {},
+    "brings": [
+      {
+        "source": {
+          "kind": "base",
+          "name": "a"
+        },
+        "skills": [
+          {
+            "name": "one",
+            "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        ]
+      },
+      {
+        "source": {
+          "kind": "base",
+          "name": "b"
+        },
+        "skills": [
+          {
+            "name": "two",
+            "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          {
+            "name": "one",
+            "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+          }
+        ]
+      },
+      {
+        "source": {
+          "kind": "profile",
+          "name": "p"
+        },
+        "skills": [
+          {
+            "name": "one",
+            "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+          },
+          {
+            "name": "two",
+            "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+          },
+          {
+            "name": "three",
+            "digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+          }
+        ]
+      }
+    ],
+    "skills": [
+      {
+        "name": "one",
+        "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "source": {
+          "kind": "base",
+          "name": "a"
+        },
+        "put_away": [
+          {
+            "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+            "source": {
+              "kind": "base",
+              "name": "b"
+            }
+          }
+        ]
+      },
+      {
+        "name": "two",
+        "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "source": {
+          "kind": "base",
+          "name": "b"
+        },
+        "put_away": [
+          {
+            "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+            "source": {
+              "kind": "profile",
+              "name": "p"
+            }
+          }
+        ]
+      },
+      {
+        "name": "three",
+        "digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+        "source": {
+          "kind": "profile",
+          "name": "p"
+        }
+      }
+    ]
+  }
+}

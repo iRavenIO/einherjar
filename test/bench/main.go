@@ -59,7 +59,7 @@ func run() error {
 	plan := func(all [3]*profile.Layer) error {
 		merged, err := layers.Merge(all[:1], all[1], all[2])
 		if err == nil {
-			_, err = place.Plan(merged, recipe, extra)
+			_, err = place.Plan(merged, recipe, extra, nil)
 		}
 		return err
 	}

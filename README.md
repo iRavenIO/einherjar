@@ -38,7 +38,7 @@ The model and the effort reach a harness as arguments only, so `place` prints th
 
 ## The packages
 
-Four Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers, `place` writes the result for a harness. They import the standard library only. `skills` reads a skill, and needs the package `bundle` of [Brokkr](https://github.com/iRavenIO/brokkr), a reader of YAML and `golang.org/x/text`.
+Four Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers, `place` writes the result for a harness. `skills` reads a skill. The first two import the standard library only. The others need the package `bundle` of [Brokkr](https://github.com/iRavenIO/brokkr), a reader of YAML and `golang.org/x/text`.
 
 ```go
 layer, err := profile.Read("profiles/code-reviewer") // the layer, or the first fault
@@ -47,9 +47,12 @@ faults := profile.Check("profiles/code-reviewer")    // every fault
 merged, err := layers.Merge(bases, layer, person) // person may be nil
 
 recipe, extra, err := place.ReadRecipe("recipes/codex.json")
-plan, err := place.Plan(merged, recipe, extra)       // writes nothing
-err = place.Write(plan, "/", "placed.json")          // writes the files, and keeps a list of them
-path, command, err := place.Out(plan, "some/folder") // or only a file and the command that uses it
+skill, err := skills.Read("skills/review-checklist") // the checked bytes, which are the ones that are written
+found := map[string]*skills.Skill{skill.Name: skill}
+
+plan, err := place.Plan(merged, recipe, extra, found) // writes nothing
+err = place.Write(plan, "/", "placed.json")           // writes the files, and keeps a list of them
+path, command, err := place.Out(plan, "some/folder")  // or only a file and the command that uses it
 ```
 
 ## What works, and what does not
@@ -65,7 +68,7 @@ path, command, err := place.Out(plan, "some/folder") // or only a file and the c
 What does not work yet:
 
 - No test starts Claude Code or Codex. Whether a model follows a text is not tried either.
-- Skills are read and compared, but not placed for a harness. The digests of plugins and apps are checked for their form only. Nothing is fetched.
+- The digests of plugins and apps are checked for their form only. They need a library, and nothing is fetched from anywhere.
 - Nobody holds a limit. A profile asks for it, a person's layer may only lower it, and the report says `not_applied`:
 
 | Limit | Who holds it today |
@@ -88,7 +91,7 @@ A layer is a folder with the files `profile.json` and `instructions.md`, if you 
   "limits": { "turns": 60, "minutes": 30, "model_calls": 300 },
   "open": ["model.effort", "limits"],
   "skills": [{ "name": "review-checklist",
-               "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }] }
+               "digest": "sha256:05217f248c490d70d750755111e472971b1e90af45f6628f3589c399b88e8641" }] }
 ```
 
 | Key | `profile` | `base` | `person` |
@@ -150,7 +153,8 @@ The order is fixed: the bases by name, the profile, the person's layer. The same
 
 - **Texts are joined, never replaced.** Each stands under a line like `===== base acme =====`, without the empty lines at its start and end. The order is not an enforcement: a model reads one text, and a person's text can still talk it out of an earlier one.
 - **A person changes only what the profile opens**, and may only lower a limit.
-- **Skills, plugins, apps, the default and the cases** are carried through as each layer gives them.
+- **Skills are joined by name.** When two layers name one skill with two digests, the earlier layer's holds, and `show` and the report name the one that was put away.
+- **Plugins, apps, the default and the cases** are carried through as each layer gives them.
 - The result names the layer behind each part.
 
 | Code | The reason |
@@ -172,19 +176,21 @@ A harness is described by a recipe, a file in the form of [Aviary](https://githu
 | `guide_overrides` | Files that make the harness skip its instructions. With one of them nothing is written |
 | `guide_override_env` | Variables that do the same. They are read, and nothing acts on them yet |
 | `instructions_args` | How the harness takes a file of instructions, with `{file}` |
+| `skills_path` | The folder where the harness reads skills. Without it, the one of the recipe's `files.skill` holds |
 | `run_args` | How it starts without a person, with `{prompt}` |
 
 [`testdata/recipes`](testdata/recipes) holds the recipes of Claude Code and Codex. **No harness was started by a test:** the tests compare files and arguments.
 
-- The report has a line for each part of the profile: `applied`, or `not_applied` with the reason. Limits, skills, plugins and apps are not applied yet; the default and the cases are not for a harness.
-- `Write` keeps a list of what it wrote. It replaces and removes only files of that list whose bytes are still its own.
+- The report has a line for each part of the profile: `applied`, or `not_applied` with the reason. Limits are not applied yet, plugins and apps have the reason `needs_library`, and the default and the cases are not for a harness.
+- Skills are written with the bytes that were checked. A file may run exactly when it begins with `#!`, whatever it may in the folder of the team. A plan that cannot place the instructions and every skill is refused before the first change, and a new version takes the place of the whole folder of a skill.
+- `Write` keeps a list of what it wrote. It replaces and removes only files of that list whose bytes are still its own. When a call is stopped in the middle, the next one removes what it left.
 - A recipe and its small file may hold only the lists of arguments in [`place/arguments.go`](place/arguments.go): for the model, the effort, the instructions and the start without a person. So none comes in that could open the sandbox of a harness, widen its rights or skip its questions, whatever a recipe says.
 
 | Code | The reason |
 |---|---|
 | `recipe_invalid` | The recipe or the small file is not valid, or holds an argument that is not allowed |
-| `cannot_apply` | The recipe does not say where the harness reads instructions, or the text is over 1 MiB |
-| `target_exists` | A file that is not on the list, or a folder, stands where the file should go |
+| `cannot_apply` | The recipe does not say where the harness reads instructions or skills, the text is over 1 MiB, the instructions would stand in the folder of a skill, the file system does not keep two names of a skill apart, or `--out` is asked for a profile with skills, which a file of instructions cannot carry |
+| `target_exists` | A file that is not on the list, or a folder, stands where the file should go, or in the folder of a skill |
 | `target_changed` | A file of the list was changed by somebody else |
 | `target_is_link` | A link stands in the path |
 | `override_present` | A file of `guide_overrides` exists |

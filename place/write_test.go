@@ -241,6 +241,7 @@ func TestStopInBetween(t *testing.T) {
 func TestOut(t *testing.T) {
 	folder := filepath.Join(t.TempDir(), "out")
 	p := plan(t, "claude-code")
+	p.Skills = nil
 	path, command, err := Out(p, folder)
 	if err != nil {
 		t.Fatal(err)
@@ -333,11 +334,11 @@ func TestFailureLosesNothing(t *testing.T) {
 
 func TestLongText(t *testing.T) {
 	m := newMachine(t)
-	if err := m.write("a", "/GUIDE.md", strings.Repeat("a", maxTarget+1)); code(err) != CodeCannotApply {
+	if err := m.write("a", "/GUIDE.md", strings.Repeat("a", maxText+1)); code(err) != CodeCannotApply {
 		t.Error(err)
 	}
 	m.holds(map[string]string{})
-	m.must("a", "/GUIDE.md", strings.Repeat("a", maxTarget))
+	m.must("a", "/GUIDE.md", strings.Repeat("a", maxText))
 	m.must("a", "/GUIDE.md", "b")
 }
 
@@ -345,7 +346,7 @@ func TestRemoveLooksAgain(t *testing.T) {
 	m := newMachine(t)
 	m.must("a", "/one/GUIDE.md", "a")
 	put(t, filepath.Join(m.root, "one/GUIDE.md"), "mine")
-	if err := removeFile(m.root, m.list()[0]); err == nil || code(err) != "" {
+	if err := removeFile(m.root, m.list()[0]); code(err) != CodeChanged {
 		t.Errorf("have %v", err)
 	}
 	m.holds(map[string]string{"one/GUIDE.md": "mine"})
