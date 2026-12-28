@@ -28,5 +28,11 @@ jobs:
       - run: go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
       - run: make check
       - run: make test
+      - name: Let a process close its own network
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: make proof
       - name: Feed the reader with chance input
         run: go test -run '^$' -fuzz FuzzRead -fuzztime 20000x ./profile
+      - name: Measure, for the record only
+        continue-on-error: true
+        run: make bench && cat docs/measurements.md

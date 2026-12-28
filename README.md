@@ -50,9 +50,28 @@ err = place.Write(plan, "/", "placed.json")          // writes the files, and ke
 path, command, err := place.Out(plan, "some/folder") // or only a file and the command that uses it
 ```
 
-## What comes next
+## What works, and what does not
 
-- Skills, plugins and apps at the place, limits that somebody holds, and a way to try the cases.
+`make proof` has a test for each of these:
+
+- **A profile cannot decide a right.** The keys by which other formats give one, such as `permissionMode`, `hooks`, `mcpServers`, `sandbox_mode` and `tools`, are refused by name.
+- **Nothing reaches a person unseen or cut.** Hidden characters, an import of a file, an unknown key and a text one byte too long are refused.
+- **The report says what a harness did not take.** The files and the reports for Claude Code, for Codex and for a small program of the test equal stored ones.
+- **It works with no server.** The same test gives the same bytes in a process whose network is closed.
+
+What does not work yet:
+
+- No test starts Claude Code or Codex. Whether a model follows a text is not tried either.
+- The digests of skills, plugins and apps are checked for their form and shown. Nothing is fetched, compared or placed.
+- Nobody holds a limit. A profile asks for it, a person's layer may only lower it, and the report says `not_applied`:
+
+| Limit | Who holds it today |
+|---|---|
+| `limits.turns` | Nobody |
+| `limits.minutes` | Nobody |
+| `limits.model_calls` | Nobody |
+
+A merge and a plan of the largest profile are measured in [`docs/measurements.md`](docs/measurements.md).
 
 ## The form of a layer
 
@@ -100,7 +119,7 @@ There are at most 32 cases. A `prompt` has 1 to 4096 bytes and follows the rules
 
 The order is fixed: the bases by name, the profile, the person's layer. The same layers give the same bytes on every machine.
 
-- **Texts are joined, never replaced.** Each stands under a line like `===== base acme =====`. The order is not an enforcement: a model reads one text, and a person's text can still talk it out of an earlier one.
+- **Texts are joined, never replaced.** Each stands under a line like `===== base acme =====`, without the empty lines at its start and end. The order is not an enforcement: a model reads one text, and a person's text can still talk it out of an earlier one.
 - **A person changes only what the profile opens**, and may only lower a limit.
 - **Skills, plugins, apps, the default and the cases** are carried through as each layer gives them.
 - The result names the layer behind each part.
@@ -165,7 +184,11 @@ You need Go 1.27, and `staticcheck` for `make check`.
 make build
 make check
 make test
+make proof
+make bench
 ```
+
+`make proof` closes the network of a process: with `unshare` on Linux, which must allow a user namespace to everybody, and with `sandbox-exec` on a Mac. `make bench` measures this machine and writes `docs/measurements.md`.
 
 `go test -run '^$' -fuzz FuzzRead -fuzztime 60s ./profile` feeds the reader with chance input.
 

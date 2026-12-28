@@ -1,4 +1,4 @@
-.PHONY: build check test
+.PHONY: bench build check proof test
 
 build:
 	go build ./...
@@ -11,3 +11,11 @@ check:
 
 test:
 	go test ./...
+
+proof:
+	EINHERJAR_PROOF=1 go test -count=1 -v ./test/proof
+
+bench:
+	@mkdir -p bin
+	go run ./test/bench > bin/measurements.md
+	mv bin/measurements.md docs/measurements.md

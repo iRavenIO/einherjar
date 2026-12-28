@@ -1,0 +1,2 @@
+{ "schema": 1, "kind": "person", "for": "code-reviewer",
+  "model": { "effort": "low" }, "limits": { "minutes": 20 } }
