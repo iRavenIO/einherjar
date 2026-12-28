@@ -1,0 +1,6 @@
+{ "schema": 1, "kind": "profile", "name": "code-reviewer",
+  "description": "Reviews a change before it is pushed.",
+  "model": { "name": "large", "effort": "high",
+             "by_agent": { "claude-code": { "model": "opus" } } },
+  "limits": { "turns": 60, "minutes": 30, "model_calls": 300 },
+  "open": ["model.effort", "limits"] }

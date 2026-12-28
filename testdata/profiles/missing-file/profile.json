@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "kind": "profile",
+  "name": "missing-file",
+  "description": "A profile with one fault."
+}
