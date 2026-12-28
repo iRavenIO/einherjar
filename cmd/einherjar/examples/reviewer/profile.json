@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "kind": "profile",
+  "name": "reviewer",
+  "description": "Reviews a change before it is pushed.",
+  "model": { "effort": "high" },
+  "limits": { "turns": 60, "minutes": 30 },
+  "open": ["model.effort", "limits"]
+}
