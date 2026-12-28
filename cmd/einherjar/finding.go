@@ -8,6 +8,7 @@ import (
 	"github.com/iRavenIO/einherjar/layers"
 	"github.com/iRavenIO/einherjar/place"
 	"github.com/iRavenIO/einherjar/profile"
+	"github.com/iRavenIO/einherjar/trial"
 )
 
 // finding is one fault as the command prints it.
@@ -63,6 +64,10 @@ func asFinding(err error, bases, person string) error {
 	var placing *place.Fault
 	if errors.As(err, &placing) {
 		return findings{{Code: placing.Code, File: placing.Path, Message: placing.Message}}
+	}
+	var trying *trial.Fault
+	if errors.As(err, &trying) {
+		return findings{{Code: trying.Code, Message: trying.Message}}
 	}
 	return err
 }
