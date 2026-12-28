@@ -1,0 +1,39 @@
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width">
+<title>{{.Name}}</title>
+<style>
+:root { color-scheme: light dark }
+body { font: 1rem/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem }
+table { border-collapse: collapse; width: 100% }
+th, td { text-align: start; vertical-align: top; padding: .4rem .8rem .4rem 0; border-bottom: 1px solid #8886; overflow-wrap: anywhere }
+td:first-child { white-space: nowrap }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid #8886 }
+.digest { font-family: ui-monospace, monospace; font-size: .85rem; overflow-wrap: anywhere }
+</style>
+</head>
+<body>
+<h1>What the agent {{.Name}} gets</h1>
+{{with .Chosen}}<p>{{.}}</p>
+{{end}}{{with .PersonLeftOut}}<p><strong>{{.}}</strong></p>
+{{end}}<h2>Its parts</h2>
+<table>
+<tr><th scope="col">Part</th><th scope="col">Value</th><th scope="col">Layer</th></tr>
+{{range .Values}}<tr><td>{{.Key}}</td><td>{{.Value}}</td><td>{{.Source}}</td></tr>
+{{end}}<tr><td>size</td><td>{{.Size}} bytes</td><td></td></tr>
+</table>
+{{if .Skills}}<h2>What its skills do beside giving a text</h2>
+{{range $one := .Skills}}{{range .Facts.Found}}<p>The skill {{$one.Skill}} {{.Sentence}}{{if or (eq .Name "scripts") (eq .Name "binary_files")}}{{$.NotRead}}{{end}}:</p>
+<ul>
+{{range .Details}}<li><code>{{.}}</code></li>
+{{end}}</ul>
+{{end}}{{end}}{{end}}<h2>Its layers, in the order in which the agent reads them</h2>
+{{range .Layers}}<h3>===== {{.Source}} =====</h3>
+<p class="digest">{{.Digest}}</p>
+{{if .Text}}<pre dir="auto">
+{{.Text}}</pre>
+{{else}}<p>This layer has no text.</p>
+{{end}}{{end}}</body>
+</html>

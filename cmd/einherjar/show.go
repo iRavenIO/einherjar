@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/iRavenIO/einherjar/layers"
 )
@@ -14,14 +15,38 @@ const leftOut = "The person's layer was left out."
 // shown is the merged profile for programs.
 type shown struct {
 	*layers.Merged `json:",inline"`
-	PersonLeftOut  bool         `json:"person_left_out"`
-	SkillFacts     []skillFacts `json:"skill_facts,omitempty"`
+	PersonLeftOut  bool            `json:"person_left_out"`
+	SkillFacts     []skillFacts    `json:"skill_facts,omitempty"`
+	Default        *layers.Default `json:"default,omitempty"` // when the call named no profile
+}
+
+// how says how the profile was found when the call named none.
+func (c *call) how() string {
+	if c.chosen == nil {
+		return ""
+	}
+	text := fmt.Sprintf("You chose the profile %s.", c.chosen.Profile)
+	if !c.chosen.Own {
+		var names []string
+		for _, source := range c.chosen.Sources {
+			names = append(names, source.String())
+		}
+		text = fmt.Sprintf("The profile %s is the default of the %s.", c.chosen.Profile, strings.Join(names, " and the "))
+	}
+	for _, d := range c.chosen.Dropped {
+		text += fmt.Sprintf(" The %s names %s, which is not here, so that default does not count.", d.Source, d.Profile)
+	}
+	return text
 }
 
 func showCommand(c *call, flags *flag.FlagSet) func() error {
 	flags.BoolVar(&c.noPerson, "no-person", false, "")
+	html := flags.String("html", "", "")
 	return func() error {
-		name, err := c.name()
+		if *html != "" && c.json {
+			return wrong{"--html and --json do not go together"}
+		}
+		name, err := c.profile()
 		if err != nil {
 			return err
 		}
@@ -38,10 +63,24 @@ func showCommand(c *call, flags *flag.FlagSet) func() error {
 			return err
 		}
 		if c.json {
-			return c.printJSON(shown{merged, c.noPerson, facts})
+			return c.printJSON(shown{merged, c.noPerson, facts, c.chosen})
 		}
-		for _, v := range values(merged) {
-			c.printf("%-20s %s  (%s)\n", v.key, v.value, v.source)
+		if *html != "" {
+			if err := c.writePage(*html, merged, facts); err != nil {
+				return err
+			}
+			c.printf("Written: %s\n", printable(*html))
+			return nil
+		}
+		if how := c.how(); how != "" {
+			c.printf("%s\n\n", how)
+		}
+		list, err := c.values(merged)
+		if err != nil {
+			return err
+		}
+		for _, v := range list {
+			c.printf("%-20s %s  (%s)\n", v.Key, v.Value, v.Source)
 		}
 		c.printf("%-20s %d bytes\n", "size", merged.Bytes)
 		if c.noPerson {
@@ -55,8 +94,20 @@ func showCommand(c *call, flags *flag.FlagSet) func() error {
 	}
 }
 
+// values marks each default that names a profile which is not in the repository.
+func (c *call) values(m *layers.Merged) ([]value, error) {
+	names, err := c.names()
+	list := values(m)
+	for i, v := range list {
+		if v.Key == "default" && !slices.Contains(names, v.Value) {
+			list[i].Source += "; this profile is not here, so the default does not count"
+		}
+	}
+	return list, err
+}
+
 // value is one part of the merged profile beside its text, for people.
-type value struct{ key, value, source string }
+type value struct{ Key, Value, Source string }
 
 func values(m *layers.Merged) []value {
 	list := []value{{"profile", m.Profile, "profile " + m.Profile}}

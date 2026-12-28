@@ -87,6 +87,9 @@ const (
 	CodeBasesLong   = "bases_too_long"
 	CodeBaseTwice   = "base_twice"
 	CodeWrongKind   = "wrong_kind"
+	// ChooseDefault gives these two.
+	CodeBaseMissing    = "base_missing"
+	CodeDefaultUnclear = "default_unclear"
 )
 
 // Fault is the reason why layers do not merge.

@@ -14,7 +14,7 @@ func diffCommand(c *call, flags *flag.FlagSet) func() error {
 	against := flags.String("against", "", "")
 	flags.BoolVar(&c.noPerson, "no-person", false, "")
 	return func() error {
-		name, err := c.name()
+		name, err := c.profile()
 		if err != nil {
 			return err
 		}
@@ -37,10 +37,14 @@ func diffCommand(c *call, flags *flag.FlagSet) func() error {
 		}
 		if c.json {
 			return c.printJSON(struct {
-				Before        *layers.Merged `json:"before"`
-				After         *layers.Merged `json:"after"`
-				PersonLeftOut bool           `json:"person_left_out"`
-			}{both[0], both[1], c.noPerson})
+				Before        *layers.Merged  `json:"before"`
+				After         *layers.Merged  `json:"after"`
+				PersonLeftOut bool            `json:"person_left_out"`
+				Default       *layers.Default `json:"default,omitempty"`
+			}{both[0], both[1], c.noPerson, c.chosen})
+		}
+		if how := c.how(); how != "" {
+			c.printf("%s\n", how)
 		}
 		if c.noPerson {
 			c.printf("%s\n", leftOut)
@@ -60,7 +64,7 @@ func diffCommand(c *call, flags *flag.FlagSet) func() error {
 func lines(m *layers.Merged) []string {
 	var out []string
 	for _, v := range values(m) {
-		out = append(out, v.key+" "+v.value+" ("+v.source+")")
+		out = append(out, v.Key+" "+v.Value+" ("+v.Source+")")
 	}
 	for _, b := range m.Brings {
 		for _, one := range b.Cases {

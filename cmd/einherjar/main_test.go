@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -671,4 +673,150 @@ func TestShowNamesASkillPutAway(t *testing.T) {
 	d.layer(filepath.Join(d.repo, "profiles/reviewer"),
 		`"kind":"profile","name":"reviewer","description":"d","skills":[{"name":"checklist","digest":"`+other+`"}]`, agentText)
 	d.want(good, []string{"skill put away", "checklist " + other}, "show", "reviewer")
+}
+
+func TestDefault(t *testing.T) {
+	d := team(t)
+	base := func(name, more string) {
+		d.layer(filepath.Join(d.repo, "bases", name), `"kind":"base","name":"`+name+`","description":"d"`+more, baseText)
+	}
+	d.want(wrongCall, []string{"give the name of a profile; you chose none"}, "show")
+	base("acme", `,"default":"gone"`)
+	d.want(wrongCall, []string{`the base acme names "gone"`}, "show")
+	d.want(good, []string{"this profile is not here, so the default does not count"}, "show", "writer")
+	d.put(filepath.Join(d.repo, "profiles/gone"), "a file is no profile")
+	d.want(good, []string{"this profile is not here, so the default does not count"}, "show", "writer")
+	if err := os.Remove(filepath.Join(d.repo, "profiles/gone")); err != nil {
+		t.Fatal(err)
+	}
+	base("more", `,"default":"writer"`)
+	d.want(good, []string{"The profile writer is the default of the base more.", "The base acme names gone, which is not here",
+		"===== profile writer ====="}, "show")
+	d.want(good, []string{`"default": {`, `"profile": "writer"`, `"dropped": [`}, "show", "--json")
+	d.want(good, []string{"The profile writer is the default of the base more."}, "place", "--recipe", d.recipe("codex"), "--root", d.root)
+	d.want(good, []string{`"default": {`, `"profile": "writer"`}, "place", "--recipe", d.recipe("codex"), "--root", d.root, "--json")
+	d.want(good, []string{"Nothing changes."}, "diff", "--against", "profiles/writer")
+
+	base("acme", `,"default":"reviewer"`)
+	d.want(faulty, []string{`default_unclear: the base acme names "reviewer", the base more names "writer"`}, "show")
+	d.want(good, []string{"===== profile writer ====="}, "show", "writer")
+	d.want(good, []string{"reviewer is your profile"}, "use", "reviewer")
+	d.want(good, []string{"You chose the profile reviewer."}, "show")
+	d.want(faulty, []string{"not_found"}, "use", "gone")
+	d.want(wrongCall, nil, "use")
+	d.want(wrongCall, nil, "use", "--clear", "reviewer")
+	d.want(good, []string{"You chose the profile reviewer."}, "show")
+	if err := os.RemoveAll(filepath.Join(d.repo, "profiles/reviewer")); err != nil {
+		t.Fatal(err)
+	}
+	d.want(faulty, []string{"default_unclear", `the person's own choice is "reviewer"`}, "show")
+	d.want(good, nil, "use", "--clear")
+	d.want(good, nil, "use", "--clear")
+	d.want(good, []string{"The profile writer is the default"}, "show")
+	d.put(filepath.Join(d.own, choiceFile), `{"schema":1,"profile":"../writer"}`)
+	d.want(faulty, []string{"choice_invalid"}, "show")
+	d.want(good, nil, "show", "writer")
+
+	link, elsewhere := filepath.Join(d.own, choiceFile), filepath.Join(d.outside, "elsewhere")
+	d.want(good, nil, "use", "--clear")
+	d.put(elsewhere, "mine")
+	if err := os.Symlink(elsewhere, link); err != nil {
+		t.Fatal(err)
+	}
+	d.want(good, nil, "use", "writer")
+	if data, _ := os.ReadFile(elsewhere); string(data) != "mine" {
+		t.Errorf("the choice went through a link: %q", data)
+	}
+}
+
+func TestPage(t *testing.T) {
+	d := skilled(t, "")
+	d.want(good, nil, "pin", "reviewer")
+	const text = "Never write <script>alert(1)</script> & </pre><img src=x>.\n"
+	d.layer(filepath.Join(d.repo, "bases/acme"), `"kind":"base","name":"acme","description":"d"`, text)
+	d.layer(filepath.Join(d.repo, "bases/a-first"), `"kind":"base","name":"a-first","description":"d"`, baseText)
+	d.person("mine", `"for":"*"`, personText)
+	path := filepath.Join(d.outside, "page.html")
+	d.want(good, []string{"Written: "}, "show", "reviewer", "--html", path)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(data)
+	for _, want := range []string{"Never write &lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;/pre&gt;&lt;img src=x&gt;.", "===== base acme =====",
+		"===== profile reviewer =====", "===== person =====", "Answer in German.", "The skill checklist runs 1 script", "scripts/run.sh"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not hold %q", want)
+		}
+	}
+	last := 0
+	for _, layer := range []string{"base a-first", "base acme", "profile reviewer", "person"} {
+		at := strings.Index(page, "<h3>===== "+layer+" =====</h3>")
+		if at < last {
+			t.Errorf("the layer %s stands at %d, behind %d", layer, at, last)
+		}
+		last = at
+	}
+	if strings.Count(page, `<p class="digest">sha256:`) != 4 {
+		t.Error("a layer has no digest")
+	}
+	for _, bad := range []string{"<script", "<img", "<link", "<a ", "href", "src=\"", "url(", "://", "@import"} {
+		if strings.Contains(page, bad) {
+			t.Errorf("the page holds %q", bad)
+		}
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("have %v, %v", info.Mode(), err)
+	}
+	d.want(good, []string{leftOut}, "show", "reviewer", "--no-person")
+	d.want(good, nil, "show", "reviewer", "--no-person", "--html", path)
+	if data, _ = os.ReadFile(path); !strings.Contains(html.UnescapeString(string(data)), leftOut) || strings.Contains(string(data), "Answer in German.") {
+		t.Error("the page does not say that the person's layer was left out")
+	}
+	head := filepath.Join(d.repo, "profiles/reviewer/profile.json")
+	before, _ := os.ReadFile(head)
+	link := filepath.Join(d.outside, "link.html")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, other := range []string{head, link, d.outside} {
+		d.want(faulty, []string{"target_exists"}, "show", "reviewer", "--html", other)
+	}
+	if after, _ := os.ReadFile(head); string(after) != string(before) {
+		t.Error("the page took the place of a profile")
+	}
+	d.want(wrongCall, nil, "show", "reviewer", "--html", path, "--json")
+}
+
+func TestPartsOfThePage(t *testing.T) {
+	d := team(t)
+	folder := filepath.Join(d.repo, "profiles/writer")
+	d.put(filepath.Join(folder, profile.CasesFile), `{"schema":1,"cases":[{"name":"a","prompt":"p","must":["m"]}]}`)
+	d.want(good, nil, "use", "writer")
+	path := filepath.Join(d.outside, "page.html")
+	d.put(path, pageStart)
+	if err := os.Chmod(path, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	d.want(good, nil, "show", "--html", path)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("have %v, %v", info.Mode(), err)
+	}
+	digest := regexp.MustCompile(`<h3>===== profile writer =====</h3>\n<p class="digest">(sha256:[0-9a-f]{64})</p>`).FindSubmatch(data)
+	if digest == nil {
+		t.Fatalf("the page has no digest of the profile: %s", data)
+	}
+	if err := bundle.Check(folder, string(digest[1])); err != nil {
+		t.Error(err)
+	}
+	for _, want := range []string{"<p>You chose the profile writer.</p>", "<td>model.name</td><td>large</td><td>profile writer</td>",
+		"<td>limits.turns</td><td>60</td><td>profile writer; nobody holds this limit yet</td>"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("the page does not hold %s", want)
+		}
+	}
 }
