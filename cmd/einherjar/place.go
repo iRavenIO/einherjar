@@ -45,6 +45,9 @@ func placeCommand(c *call, flags *flag.FlagSet) func() error {
 		if err != nil {
 			return err
 		}
+		if _, err := c.mergedSkills(merged); err != nil {
+			return err
+		}
 		recipe, extra, err := place.ReadRecipe(*recipePath)
 		if err != nil {
 			return asFinding(err, "", "")

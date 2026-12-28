@@ -11,10 +11,11 @@ git clone https://github.com/iRavenIO/einherjar && cd einherjar && make build
 bin/einherjar help
 ```
 
-A repository of a team has two folders. Each folder below them is a layer in the form that this page describes:
+A repository of a team has three folders. Each folder below the first two is a layer in the form that this page describes:
 
 - `profiles/<name>/`: one agent.
 - `bases/<name>/`: standing instructions. **Every folder below `bases/` holds for everybody who uses the repository.**
+- `skills/<name>/`: a skill that profiles and bases name. See [Skills](#skills).
 
 Your own layers lie in `einherjar/person/<any name>/` below your configuration folder (`~/.config` on Linux, `~/Library/Application Support` on a Mac). The key `for` of each says which profile it is for, and `*` is for all. Two layers for one profile are a fault.
 
@@ -22,12 +23,13 @@ Your own layers lie in `einherjar/person/<any name>/` below your configuration f
 |---|---|
 | `einherjar init <name> [--from <folder>]` | Writes `profiles/<name>/` from an example, or as a copy of another profile |
 | `einherjar check [<folder>]` | Names every fault of one folder, or of all profiles and bases |
+| `einherjar pin <name>` | Writes the digests of the skills that the profile names into its `profile.json` |
 | `einherjar show <name>` | Shows what the agent gets, each part with its layer, and the size |
 | `einherjar diff <name> --against <folder>` | Shows what changes when the profile in the folder takes the place of this one |
 | `einherjar place <name> --recipe <file> [--root <folder>]` | Writes the instructions where the harness reads them, and says what the harness does not take. The root is `/` if you give none |
 | `einherjar place <name> --recipe <file> --out <folder>` | Writes the instructions to a folder and prints the command that starts the harness with them, if the recipe says how |
 
-- `--repository <folder>` says where `profiles/` and `bases/` lie. Without it, it is the current folder.
+- `--repository <folder>` says where `profiles/`, `bases/` and `skills/` lie. Without it, it is the current folder.
 - `--no-person` leaves your own layer out, and the command says so. A layer with a fault is never left out by itself: it stops the command.
 - `--json` prints for programs.
 - The exit status is 0, 1 for a fault, and 2 for a wrong call.
@@ -36,7 +38,7 @@ The model and the effort reach a harness as arguments only, so `place` prints th
 
 ## The packages
 
-Three Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers, `place` writes the result for a harness. They import the standard library only.
+Four Go packages of the module `github.com/iRavenIO/einherjar`: `profile` reads a layer, `layers` merges the layers, `place` writes the result for a harness. They import the standard library only. `skills` reads a skill, and needs the package `bundle` of [Brokkr](https://github.com/iRavenIO/brokkr), a reader of YAML and `golang.org/x/text`.
 
 ```go
 layer, err := profile.Read("profiles/code-reviewer") // the layer, or the first fault
@@ -54,6 +56,7 @@ path, command, err := place.Out(plan, "some/folder") // or only a file and the c
 
 `make proof` has a test for each of these:
 
+- **One changed byte in a skill refuses the profile that names it.** So does a file more or a file less.
 - **A profile cannot decide a right.** The keys by which other formats give one, such as `permissionMode`, `hooks`, `mcpServers`, `sandbox_mode` and `tools`, are refused by name.
 - **Nothing reaches a person unseen or cut.** Hidden characters, an import of a file, an unknown key and a text one byte too long are refused.
 - **The report says what a harness did not take.** The files and the reports for Claude Code, for Codex and for a small program of the test equal stored ones.
@@ -62,7 +65,7 @@ path, command, err := place.Out(plan, "some/folder") // or only a file and the c
 What does not work yet:
 
 - No test starts Claude Code or Codex. Whether a model follows a text is not tried either.
-- The digests of skills, plugins and apps are checked for their form and shown. Nothing is fetched, compared or placed.
+- Skills are read and compared, but not placed for a harness. The digests of plugins and apps are checked for their form only. Nothing is fetched.
 - Nobody holds a limit. A profile asks for it, a person's layer may only lower it, and the report says `not_applied`:
 
 | Limit | Who holds it today |
@@ -103,7 +106,7 @@ A layer is a folder with the files `profile.json` and `instructions.md`, if you 
 | `cases.json`: at most 64 KiB | optional | optional | not allowed |
 | `instructions.md` | required, at most 16 KiB | required, at most 16 KiB | optional, at most 4 KiB |
 
-A profile never decides a right. There is no key for a permission, a hook, a command, a server or a tool, and an unknown key refuses the folder. The digests are read and checked for their form; nothing is fetched yet.
+A profile never decides a right. There is no key for a permission, a hook, a command, a server or a tool, and an unknown key refuses the folder. A skill can hold more than a text: see [Skills](#skills).
 
 `cases.json` holds cases that try the text against a model. Nothing runs them yet:
 
@@ -114,6 +117,18 @@ A profile never decides a right. There is no key for a permission, a hook, a com
 ```
 
 There are at most 32 cases. A `prompt` has 1 to 4096 bytes and follows the rules for the instructions, but an `@` in it passes, since no harness reads it. `must` and `must_not` hold at most 8 texts of 1 to 256 characters each, and one of them is not empty. `runs` is 1 to 10, and 3 when it is not given.
+
+## Skills
+
+A profile or a base names a skill by its name and its digest. The skill lies in `skills/<name>/`, and `check`, `show` and `place` refuse with `ref_unknown` when it is not there or has other bytes. `diff` compares what the layers say and does not read the skills.
+
+1. Put the skill into `skills/<name>/`.
+2. Name it in the profile, with `sha256:` and 64 zeros as the digest.
+3. Run `einherjar pin <profile>`. It writes the digest of each skill that the profile names, or nothing when one of them is refused. For a base, copy the digest that `check` prints.
+
+The digest and the rules are those of the library [Brokkr](https://github.com/iRavenIO/brokkr), so a skill has the same digest in a folder and in the library. A skill that breaks a rule is refused with `skill_invalid`, the file and the name of the rule. A folder with a link, a part of a plugin, a second skill, settings or standing instructions of an agent, a hidden character or a field of the head that is not known is not taken. It holds at most 512 files and 16 MiB.
+
+**Three things do not refuse a skill, although they can run something:** `hooks` in its head, `allowed-tools`, and a command that runs while the skill loads. `pin` and `show` name each of them every time. Read these notes before you use the skill. No note does not mean that a skill is safe: two more things pass without one today, fields of the head that change how the skill runs, such as `model` and `shell`, and the tools and servers in `agents/openai.yaml`.
 
 ## The merge
 

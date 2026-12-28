@@ -1,5 +1,4 @@
-// Package proof has one test for each thing that Einherjar says about itself. Point 1 is about skills, and comes with
-// them.
+// Package proof has one test for each thing that Einherjar says about itself.
 package proof
 
 import (
@@ -96,6 +95,82 @@ var places = map[profile.Kind][]string{
 		`,"skills":[` + part + `]`, `,"plugins":[` + part + `]`, `,"apps":[` + part + `]`},
 	profile.KindBase:   {`,"skills":[` + part + `]`, `,"plugins":[` + part + `]`, `,"apps":[` + part + `]`},
 	profile.KindPerson: {`,"model":{"name":"a"%s}`, `,"limits":{"turns":1%s}`},
+}
+
+// TestPoint1OneChangedByteRefusesTheProfile runs the command, since that is what puts a profile and a skill together.
+func TestPoint1OneChangedByteRefusesTheProfile(t *testing.T) {
+	program := filepath.Join(t.TempDir(), "einherjar")
+	if out, err := exec.Command("go", "build", "-o", program, "../../cmd/einherjar").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	repository, root := t.TempDir(), t.TempDir()
+	skill := map[string]string{
+		"SKILL.md":            "---\nname: checklist\ndescription: d\n---\nRead the change twice.\n",
+		"references/words.md": "Fault, test, line.\n",
+		"scripts/count.sh":    "#!/bin/sh\nwc -l\n",
+	}
+	restore := func() {
+		if err := os.RemoveAll(filepath.Join(repository, "skills")); err != nil {
+			t.Fatal(err)
+		}
+		for path, text := range skill {
+			put(t, filepath.Join(repository, "skills/checklist", path), text)
+		}
+	}
+	restore()
+	profiles := filepath.Join(repository, "profiles/a")
+	put(t, filepath.Join(profiles, profile.HeadFile), heads[profile.KindProfile]+
+		`,"skills":[{"name":"checklist","digest":"sha256:`+strings.Repeat("0", 64)+`"}]}`)
+	put(t, filepath.Join(profiles, profile.InstructionsFile), "a\n")
+	recipe, err := filepath.Abs(testdata + "recipes/claude-code.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) (string, error) {
+		command := exec.Command(program, append(args, "--repository", repository)...)
+		out, err := command.CombinedOutput()
+		return string(out), err
+	}
+	uses := [][]string{{"check"}, {"show", "a"}, {"place", "a", "--recipe", recipe, "--root", root}}
+	refuses := func(what string) {
+		t.Helper()
+		for _, use := range uses {
+			if out, err := run(use...); err == nil || !strings.HasPrefix(out, "ref_unknown ") {
+				t.Errorf("%s: %s gives %v, %s", what, use[0], err, out)
+			}
+		}
+		if have := files(t, root); len(have) > 0 {
+			t.Errorf("%s: %v was written", what, have)
+		}
+	}
+
+	refuses("a digest of other bytes")
+	if out, err := run("pin", "a"); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	for path, text := range skill {
+		changed := []byte(text)
+		changed[len(changed)-2] ^= 1
+		put(t, filepath.Join(repository, "skills/checklist", path), string(changed))
+		refuses("one changed byte in " + path)
+		restore()
+	}
+	put(t, filepath.Join(repository, "skills/checklist/references/more.md"), "")
+	refuses("one empty file more")
+	restore()
+	if err := os.Remove(filepath.Join(repository, "skills/checklist/scripts/count.sh")); err != nil {
+		t.Fatal(err)
+	}
+	refuses("one file less")
+	restore()
+	for _, use := range uses {
+		if out, err := run(use...); err != nil {
+			t.Errorf("the same bytes: %s gives %v, %s", use[0], err, out)
+		}
+	}
 }
 
 func TestPoint2AProfileCannotDecideARight(t *testing.T) {
