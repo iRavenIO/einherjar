@@ -925,3 +925,11 @@ func TestPartsOfThePage(t *testing.T) {
 		}
 	}
 }
+
+func TestVersion(t *testing.T) {
+	d := team(t)
+	if out := d.want(good, nil, "version"); out != "0.0.0\n" {
+		t.Errorf("have %q", out)
+	}
+	d.want(wrongCall, nil, "version", "more")
+}

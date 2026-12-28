@@ -18,6 +18,9 @@ import (
 	"github.com/iRavenIO/einherjar/skills"
 )
 
+// release is set when a release is built.
+var release = "0.0.0"
+
 const usage = `Usage:
   einherjar init <name> [--from <folder>]
   einherjar check [<folder>]
@@ -28,6 +31,7 @@ const usage = `Usage:
   einherjar use <name> | --clear
   einherjar diff [<name>] --against <folder>
   einherjar place [<name>] --recipe <file> [--root <folder> | --out <folder>]
+  einherjar version
 
 show, diff, place, run and test without a name take the profile that you chose with use, or else the default of the bases.
 
@@ -84,6 +88,10 @@ func run(args []string, out, err io.Writer) int {
 	if !known {
 		if name == "help" || name == "-h" || name == "--help" {
 			fmt.Fprint(out, usage)
+			return good
+		}
+		if name == "version" && len(rest) == 0 {
+			fmt.Fprintln(out, release)
 			return good
 		}
 		fmt.Fprintf(err, "%q is not a command.\n\n%s", name, usage)

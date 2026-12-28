@@ -2,9 +2,18 @@
 
 A library and a command for the profiles of Odin. A profile is the definition of an agent: what it is told, which model it asks for, which limits it asks for.
 
-**It is being built.** Einherjar is not a service: it has no server, no database and no key. Today a team can keep its profiles as folders in Git, and the command `einherjar` makes, checks, merges and places them, without a network. There is no release yet.
+**It is being built.** Einherjar is not a service: it has no server, no database and no key. Today a team can keep its profiles as folders in Git, and the command `einherjar` makes, checks, merges and places them, without a network. Releases 0.x are early: the form of a layer can still change.
 
 ## The command
+
+Take the file for your system from the [releases](https://github.com/iRavenIO/einherjar/releases): Linux and macOS, for both processors. Check where it was built, and unpack it:
+
+```sh
+gh attestation verify einherjar-*.tar.gz --owner iRavenIO
+tar -xzf einherjar-*.tar.gz && ./einherjar help
+```
+
+Or build it:
 
 ```sh
 git clone https://github.com/iRavenIO/einherjar && cd einherjar && make build
