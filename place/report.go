@@ -6,7 +6,7 @@ type Word string
 const (
 	Applied    Word = "applied"
 	NotApplied Word = "not_applied"
-	// HeldByPlace is for a limit that the place holds itself. Nothing writes it yet.
+	// HeldByPlace is for a limit that the place holds itself.
 	HeldByPlace Word = "held_by_place"
 	// Untried is for a harness that nobody has seen read the files. Nothing writes it yet.
 	Untried Word = "untried"
@@ -29,6 +29,10 @@ type Line struct {
 
 func (r *Report) applied(part, value, reason string) {
 	r.Lines = append(r.Lines, Line{part, Applied, value, reason})
+}
+
+func (r *Report) heldByPlace(part, value, reason string) {
+	r.Lines = append(r.Lines, Line{part, HeldByPlace, value, reason})
 }
 
 func (r *Report) notApplied(part, reason string) {

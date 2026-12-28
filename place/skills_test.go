@@ -41,7 +41,7 @@ func planOf(t *testing.T, name string, all ...*skills.Skill) *Planned {
 		merged.Skills = append(merged.Skills, layers.Skill{Name: skill.Name, Digest: skill.Digest})
 		found[skill.Name] = skill
 	}
-	p, err := Plan(merged, &Recipe{ID: "h", Command: "h", GuidePath: "/h/GUIDE.md"}, &Extra{SkillsPath: "~/.h/skills"}, found)
+	p, err := Plan(merged, &Recipe{ID: "h", Command: "h", GuidePath: "/h/GUIDE.md"}, &Extra{SkillsPath: "~/.h/skills"}, found, Place{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,11 +451,11 @@ func TestPlanOfSkills(t *testing.T) {
 		"other bytes":          {"/s/{name}/SKILL.md", map[string]*skills.Skill{"one": &other}, CodeCannotApply},
 		"another path":         {"/s/{name}.md", good, CodeRecipe},
 	} {
-		if p, err := Plan(merged, recipe(c.path), nil, c.found); code(err) != c.code || p != nil {
+		if p, err := Plan(merged, recipe(c.path), nil, c.found, Place{}); code(err) != c.code || p != nil {
 			t.Errorf("%s: want %s, have %v", name, c.code, err)
 		}
 	}
-	p, err := Plan(merged, recipe("/s/{name}/SKILL.md"), nil, good)
+	p, err := Plan(merged, recipe("/s/{name}/SKILL.md"), nil, good, Place{})
 	if err != nil || p.SkillsPath != "/s" {
 		t.Fatalf("have %+v, %v", p, err)
 	}
@@ -466,7 +466,7 @@ func TestPlanOfSkills(t *testing.T) {
 	if line := p.Report.line("skill one"); line.Word != NotApplied || line.Reason != want {
 		t.Errorf("have %+v", line)
 	}
-	if p, err = Plan(merged, recipe("/s/{name}/SKILL.md"), &Extra{SkillsPath: "/mine"}, good); err != nil || p.SkillsPath != "/mine" {
+	if p, err = Plan(merged, recipe("/s/{name}/SKILL.md"), &Extra{SkillsPath: "/mine"}, good, Place{}); err != nil || p.SkillsPath != "/mine" {
 		t.Errorf("have %+v, %v", p, err)
 	}
 	out := filepath.Join(t.TempDir(), "out")

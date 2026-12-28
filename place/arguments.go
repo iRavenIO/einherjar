@@ -24,6 +24,8 @@ var (
 		{"-p", "--", "{prompt}"}, {"--print", "--", "{prompt}"}, {"exec", "--", "{prompt}"}, {"run", "--", "{prompt}"},
 		{"--prompt={prompt}"},
 	}
+	turnsLists = [][]string{{"--max-turns", "{turns}"}}
+	needsLists = [][]string{{"-p"}, {"--print"}, {"exec"}, {"run"}}
 )
 
 var (
@@ -46,6 +48,8 @@ func checkArguments(recipe *Recipe, extra *Extra) error {
 		{"launch.effortArgs", recipe.Launch.EffortArgs, effortLists},
 		{"instructions_args", extra.InstructionsArgs, instructionsLists},
 		{"run_args", extra.RunArgs, runLists},
+		{"turns_args", extra.TurnsArgs, turnsLists},
+		{"turns_needs", extra.TurnsNeeds, needsLists},
 	} {
 		if len(key.args) == 0 {
 			continue
@@ -55,6 +59,10 @@ func checkArguments(recipe *Recipe, extra *Extra) error {
 				"the key %q for the harness %q holds %q, which is none of the lists that are known to be harmless: %q",
 				key.name, recipe.ID, key.args, key.allowed)}
 		}
+	}
+	if len(extra.TurnsArgs) > 0 && len(extra.TurnsNeeds) == 0 {
+		return &Fault{Code: CodeRecipe, Message: fmt.Sprintf(
+			`the harness %q has "turns_args" without "turns_needs", which says when it holds the limit`, recipe.ID)}
 	}
 	return nil
 }

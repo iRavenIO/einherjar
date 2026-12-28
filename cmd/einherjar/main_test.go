@@ -24,6 +24,9 @@ import (
 var program string
 
 func TestMain(m *testing.M) {
+	if part := os.Getenv("STAND_IN"); part != "" {
+		os.Exit(standIn(part))
+	}
 	folder, err := os.MkdirTemp("", "einherjar")
 	if err != nil {
 		panic(err)
@@ -317,7 +320,7 @@ func TestPlace(t *testing.T) {
 	}
 	const guide = "etc/claude-code/CLAUDE.md"
 	d.want(good, []string{"claude-code 2.1.358", "/etc/claude-code/CLAUDE.md below ", "model         applied       opus",
-		"limits        not_applied   this harness takes no limits on a device",
+		"limits.turns  not_applied   the harness holds it only without a person",
 		"\nclaude --model opus --effort low\n"}, place("reviewer")...)
 	d.want(good, nil, place("writer")...)
 	if have := d.files(); !slices.Equal(have, []string{guide}) {

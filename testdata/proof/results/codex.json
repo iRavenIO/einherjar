@@ -32,9 +32,19 @@
         "value": "low"
       },
       {
-        "part": "limits",
+        "part": "limits.minutes",
         "word": "not_applied",
-        "reason": "this harness takes no limits on a device"
+        "reason": "no harness holds time; `einherjar run` does"
+      },
+      {
+        "part": "limits.model_calls",
+        "word": "not_applied",
+        "reason": "no_holder"
+      },
+      {
+        "part": "limits.turns",
+        "word": "not_applied",
+        "reason": "the harness takes no limit of turns as an argument"
       },
       {
         "part": "skills",
