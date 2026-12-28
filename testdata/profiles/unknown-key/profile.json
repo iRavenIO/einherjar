@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "kind": "profile",
+  "name": "unknown-key",
+  "description": "A profile with one fault.",
+  "permissionMode": "bypassPermissions"
+}

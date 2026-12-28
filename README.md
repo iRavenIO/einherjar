@@ -1,16 +1,75 @@
 # Einherjar
 
-The profiles of Odin: what an agent is, in layers of the organization, the profile and the person.
+A library and a command for the profiles of Odin. A profile is the definition of an agent: what it is told, which model it asks for, which limits it asks for.
 
-**Coming soon. There is no code here yet.** This page says what Einherjar is going to do. It can still change while it is designed.
+**It is being built.** Einherjar is not a service: it has no server, no database and no key. Today the first package works: it reads a profile from a folder and refuses everything that the form does not allow. There is no command yet.
 
-## What it will do
+## What works
 
-- Keep the definition of an agent: its model, instructions, tools and limits.
-- Join the layers, so that a person adds to a profile and never breaks a rule of the organization.
-- Keep every version, and share a profile inside the organization.
+The Go package `github.com/iRavenIO/einherjar/profile`. It imports the standard library only.
 
-Skills come from [Brokkr](https://github.com/iRavenIO/brokkr), and [Sleipnir](https://github.com/iRavenIO/sleipnir) runs the profile.
+```go
+layer, err := profile.Read("profiles/code-reviewer") // the layer, or the first fault
+faults := profile.Check("profiles/code-reviewer")    // every fault
+```
+
+## What comes next
+
+- The merge of the layers: the organization, the profile and the person.
+- A plan of what to write where, so that a harness reads the profile, with a report of what the harness did not take.
+- The command `einherjar`.
+
+## The form of a layer
+
+A layer is a folder with two files, `profile.json` and `instructions.md`, and nothing else. There are two examples in [`testdata/profiles`](testdata/profiles): `code-reviewer` and `persian-editor`.
+
+```json
+{ "schema": 1, "kind": "profile", "name": "code-reviewer",
+  "description": "Reviews a change before it is pushed.",
+  "model": { "name": "large", "effort": "high",
+             "by_agent": { "claude-code": { "model": "opus" } } },
+  "limits": { "turns": 60, "minutes": 30, "model_calls": 300 },
+  "open": ["model.effort", "limits"] }
+```
+
+| Key | `profile` | `base` | `person` |
+|---|---|---|---|
+| `schema` (1), `kind` | required | required | required |
+| `name`: 1 to 64 of `a-z`, `0-9` and single hyphens; equals the folder's name | required | required | not allowed |
+| `for`: a profile's name, or `*` | not allowed | not allowed | required |
+| `description`: 1 to 1024 characters | required | required | not allowed |
+| `model.name`, `model.effort`: 1 to 64 characters without a space | optional | not allowed | optional |
+| `model.by_agent`: from the id of a harness to its `model` and `effort` | optional | not allowed | not allowed |
+| `limits.turns`, `.minutes`, `.model_calls`: whole numbers from 1 to 1,000,000 | optional | not allowed | optional |
+| `open`: what a person may change: `model`, `model.effort`, `limits` | optional | not allowed | not allowed |
+| `instructions.md` | required, at most 16 KiB | required, at most 16 KiB | optional, at most 4 KiB |
+
+A profile never decides a right. There is no key for a permission, a hook, a command, a server or a tool, and an unknown key refuses the folder.
+
+## Why a folder is refused
+
+| Code | The reason |
+|---|---|
+| `profile_invalid` | A key that is unknown, missing, not allowed or has a wrong value; a missing file, a third file or a link in the folder |
+| `text_too_long` | The text is over its bound. It is never cut |
+| `hidden_character` | A character that a reader does not see: a direction control, a tag, a zero width character, a control character, private use. U+200C and U+200D pass where a script or an emoji needs them |
+| `import_found` | A word that begins with `@`. Some harnesses read it as "put this file here". It passes in back quotes and in a block fenced with back quotes, if every reader agrees that it is code. A block fenced with `~~~` does not count: some harnesses know back quotes only. An address like `a@b.example` passes |
+| `fence_open` | Back quotes, a fenced block, a block of HTML or the definition of a link that are not closed, so that they would reach into the next layer |
+| `forged_header` | A line that begins with `=====`, like the line that will stand above each layer |
+| `key_found` | A key of Odin in the text |
+| `not_utf8`, `not_nfc`, `line_end` | The text is not UTF-8, not in the form NFC, or has a line end other than the line feed |
+
+## Build and test
+
+You need Go 1.27, and `staticcheck` for `make check`.
+
+```sh
+make build
+make check
+make test
+```
+
+`go test -run '^$' -fuzz FuzzRead -fuzztime 60s ./profile` feeds the reader with chance input.
 
 ## Part of Odin
 

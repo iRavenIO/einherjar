@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "kind": "profile",
+  "name": "not-utf8",
+  "description": "A profile with one fault."
+}

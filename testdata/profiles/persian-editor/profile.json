@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "kind": "profile",
+  "name": "persian-editor",
+  "description": "Corrects Persian texts: نیم‌فاصله and spelling."
+}
