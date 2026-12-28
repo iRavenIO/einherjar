@@ -52,7 +52,7 @@ func placeCommand(c *call, flags *flag.FlagSet) func() error {
 		if err != nil {
 			return asFinding(err, "", "")
 		}
-		plan, err := place.Plan(merged, recipe, extra)
+		plan, err := place.Plan(merged, recipe, extra, c.read)
 		if err != nil {
 			return asFinding(err, "", "")
 		}

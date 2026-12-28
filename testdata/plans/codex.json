@@ -15,6 +15,13 @@
   "guide_overrides": [
     "~/.codex/AGENTS.override.md"
   ],
+  "skills_path": "~/.agents/skills",
+  "skills": [
+    {
+      "name": "review-checklist",
+      "digest": "sha256:05217f248c490d70d750755111e472971b1e90af45f6628f3589c399b88e8641"
+    }
+  ],
   "report": {
     "recipe": "codex",
     "version": "0.180.0",
@@ -40,8 +47,8 @@
       },
       {
         "part": "skills",
-        "word": "not_applied",
-        "reason": "this version of Einherjar does not place them"
+        "word": "applied",
+        "value": "review-checklist"
       },
       {
         "part": "cases",

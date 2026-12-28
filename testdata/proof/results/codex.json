@@ -1,6 +1,8 @@
 {
   "files": {
-    "home/somebody/.codex/AGENTS.md": "===== base acme =====\n\nNever paste data of a customer.\n\n===== profile code-reviewer =====\n\nYou review a change before it is pushed.\n\n1. Read the whole change and the code around it.\n2. Look for faults first, then for missing tests. Leave matters of taste out.\n3. Name the file and the line of each fault, and say what to do.\n\nWrite `@Override` and other annotations in back quotes:\n\n```java\n@Override\npublic String toString() { return name; }\n```\n\n===== person =====\n\nAnswer in German.\n"
+    "home/somebody/.codex/AGENTS.md": "===== base acme =====\n\nNever paste data of a customer.\n\n===== profile code-reviewer =====\n\nYou review a change before it is pushed.\n\n1. Read the whole change and the code around it.\n2. Look for faults first, then for missing tests. Leave matters of taste out.\n3. Name the file and the line of each fault, and say what to do.\n\nWrite `@Override` and other annotations in back quotes:\n\n```java\n@Override\npublic String toString() { return name; }\n```\n\n===== person =====\n\nAnswer in German.\n",
+    "home/somebody/.agents/skills/review-checklist/SKILL.md": "---\nname: review-checklist\ndescription: The steps of a review, for a change of any size.\n---\n\n1. Count the changed lines with `scripts/count.sh`. Over 400, ask for smaller parts.\n2. Look for each error that is dropped, and for each file that is opened and not closed.\n3. Look for a test that fails without the change.\n",
+    "home/somebody/.agents/skills/review-checklist/scripts/count.sh": "#!/bin/sh\n# Prints the number of changed lines of the last commit.\ngit show --format= --numstat | awk '{ n += $1 + $2 } END { print n + 0 }'\n"
   },
   "args": [
     "-c",
@@ -36,8 +38,8 @@
       },
       {
         "part": "skills",
-        "word": "not_applied",
-        "reason": "this version of Einherjar does not place them"
+        "word": "applied",
+        "value": "review-checklist"
       },
       {
         "part": "cases",

@@ -1,4 +1,5 @@
 {
   "instructions_args": ["--append-system-prompt-file", "{file}"],
+  "skills_path": "~/.claude/skills",
   "run_args": ["-p", "--", "{prompt}"]
 }

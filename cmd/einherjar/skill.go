@@ -84,28 +84,22 @@ func (c *call) checkSkills(folder string, parts []profile.Part) ([]skillFacts, e
 	return facts, nil
 }
 
-// mergedSkills checks the skills of every layer of a merged profile.
+// mergedSkills reads the skills that a merged profile brings.
 func (c *call) mergedSkills(merged *layers.Merged) ([]skillFacts, error) {
 	var found findings
 	var facts []skillFacts
-	seen := map[string]bool{}
-	for _, brings := range merged.Brings {
+	for _, skill := range merged.Skills {
 		folder := c.profiles()
-		if brings.Source.Kind == profile.KindBase {
+		if skill.Source.Kind == profile.KindBase {
 			folder = c.bases()
 		}
-		more, err := c.checkSkills(filepath.Join(folder, brings.Source.Name), brings.Skills)
+		one, err := c.checkSkills(filepath.Join(folder, skill.Source.Name), []profile.Part{{Name: skill.Name, Digest: skill.Digest}})
 		if faults, ok := errors.AsType[findings](err); ok {
 			found = append(found, faults...)
 		} else if err != nil {
 			return nil, err
 		}
-		for _, one := range more {
-			if !seen[one.Skill] {
-				seen[one.Skill] = true
-				facts = append(facts, one)
-			}
-		}
+		facts = append(facts, one...)
 	}
 	if len(found) > 0 {
 		return nil, found

@@ -20,6 +20,7 @@ import (
 	"github.com/iRavenIO/einherjar/layers"
 	"github.com/iRavenIO/einherjar/place"
 	"github.com/iRavenIO/einherjar/profile"
+	"github.com/iRavenIO/einherjar/skills"
 )
 
 const (
@@ -258,7 +259,7 @@ func TestPoint3NothingUnseenAndNothingCut(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan, err := place.Plan(merged, harness, extra)
+		plan, err := place.Plan(merged, harness, extra, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -283,17 +284,21 @@ type result struct {
 	Report  place.Report      `json:"report"`
 }
 
-func planned(t *testing.T, recipe string) *place.Planned {
+func planned(t *testing.T, name, recipe string) *place.Planned {
 	t.Helper()
 	var read []*profile.Layer
-	for _, folder := range []string{"proof/bases/acme", "profiles/code-reviewer", "proof/person"} {
+	for _, folder := range []string{"proof/bases/acme", "profiles/" + name, "proof/person"} {
 		one, err := profile.Read(testdata + folder)
 		if err != nil {
 			t.Fatal(err)
 		}
 		read = append(read, one)
 	}
-	merged, err := layers.Merge(read[:1], read[1], read[2])
+	person := read[2]
+	if person.For != name {
+		person = nil
+	}
+	merged, err := layers.Merge(read[:1], read[1], person)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +306,11 @@ func planned(t *testing.T, recipe string) *place.Planned {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan, err := place.Plan(merged, harness, extra)
+	skill, err := skills.Read(testdata + "skills/review-checklist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := place.Plan(merged, harness, extra, map[string]*skills.Skill{skill.Name: skill})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +350,7 @@ func TestPoint4TheReportSaysWhatTheHarnessDidNotTake(t *testing.T) {
 	for name, recipe := range map[string]string{
 		"claude-code": "recipes/claude-code.json", "codex": "recipes/codex.json", "reader": "proof/reader.json",
 	} {
-		plan := planned(t, recipe)
+		plan := planned(t, "code-reviewer", recipe)
 		root := t.TempDir()
 		if err := place.Write(plan, root, filepath.Join(t.TempDir(), "placed.json")); err != nil {
 			t.Fatal(err)
@@ -369,7 +378,7 @@ func TestPoint4TheReportSaysWhatTheHarnessDidNotTake(t *testing.T) {
 		}
 	}
 
-	plan := planned(t, "proof/reader.json")
+	plan := planned(t, "persian-editor", "proof/reader.json") // it has no skills, which a file of instructions cannot carry
 	_, command, err := place.Out(plan, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -377,7 +386,7 @@ func TestPoint4TheReportSaysWhatTheHarnessDidNotTake(t *testing.T) {
 	harness := exec.Command(os.Args[0], command[1:]...)
 	harness.Env = append(os.Environ(), asReader+"=1")
 	out, err := harness.CombinedOutput()
-	if want := "--effort low --append-system-prompt-file instructions.md\n" + plan.Text; err != nil || string(out) != want {
+	if want := "--append-system-prompt-file instructions.md\n" + plan.Text; err != nil || string(out) != want {
 		t.Errorf("the harness reads %q, %v", out, err)
 	}
 
@@ -407,7 +416,7 @@ func TestPoint4TheReportSaysWhatTheHarnessDidNotTake(t *testing.T) {
 		}
 		before := files(t, root)
 		var fault *place.Fault
-		err := place.Write(planned(t, "recipes/codex.json"), root, filepath.Join(t.TempDir(), "placed.json"))
+		err := place.Write(planned(t, "code-reviewer", "recipes/codex.json"), root, filepath.Join(t.TempDir(), "placed.json"))
 		if !errors.As(err, &fault) || fault.Code != c.code {
 			t.Errorf("%s: want %s, have %v", name, c.code, err)
 		}

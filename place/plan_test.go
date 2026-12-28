@@ -12,6 +12,7 @@ import (
 
 	"github.com/iRavenIO/einherjar/layers"
 	"github.com/iRavenIO/einherjar/profile"
+	"github.com/iRavenIO/einherjar/skills"
 )
 
 const recipes = "../testdata/recipes/"
@@ -29,13 +30,22 @@ func merged(t *testing.T) *layers.Merged {
 	return result
 }
 
+func found(t *testing.T) map[string]*skills.Skill {
+	t.Helper()
+	skill, err := skills.Read("../testdata/skills/review-checklist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string]*skills.Skill{skill.Name: skill}
+}
+
 func plan(t *testing.T, name string) *Planned {
 	t.Helper()
 	recipe, extra, err := ReadRecipe(recipes + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := Plan(merged(t), recipe, extra)
+	p, err := Plan(merged(t), recipe, extra, found(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,6 +70,7 @@ func TestStoredPlans(t *testing.T) {
 		if err := json.Unmarshal(data, want); err != nil {
 			t.Fatal(err)
 		}
+		want.Skills[0].Files = found(t)["review-checklist"].Files
 		if have := plan(t, name); !reflect.DeepEqual(have, want) {
 			t.Errorf("%s: have %+v\nwant %+v", name, have, want)
 		}
@@ -113,7 +124,7 @@ func TestModelAndEffort(t *testing.T) {
 		if c.change != nil {
 			c.change(recipe)
 		}
-		p, err := Plan(&layers.Merged{Model: c.model}, recipe, nil)
+		p, err := Plan(&layers.Merged{Model: c.model}, recipe, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,17 +139,18 @@ func TestModelAndEffort(t *testing.T) {
 
 func TestOtherParts(t *testing.T) {
 	recipe := &Recipe{ID: "h", Command: "h"}
-	if p, err := Plan(&layers.Merged{}, recipe, nil); code(err) != CodeCannotApply || p != nil {
+	if p, err := Plan(&layers.Merged{}, recipe, nil, nil); code(err) != CodeCannotApply || p != nil {
 		t.Errorf("without a guidePath: %v, %v", p, err)
 	}
 	recipe.GuidePath = "/h"
-	p, err := Plan(&layers.Merged{Brings: []layers.Bring{{Apps: []profile.Part{{Name: "a"}}},
+	p, err := Plan(&layers.Merged{Brings: []layers.Bring{{Plugins: []profile.Part{{Name: "a"}}, Apps: []profile.Part{{Name: "a"}}},
 		{Default: "a", Cases: []profile.Case{{Name: "c"}}}}}, recipe,
-		&Extra{GuideOverrideEnv: []string{"H_HOME"}})
+		&Extra{GuideOverrideEnv: []string{"H_HOME"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Report.line("apps").Word != NotApplied || p.Report.line("default").Word != NotApplied ||
+	library := func(part string) Line { return Line{Part: part, Word: NotApplied, Reason: "needs_library"} }
+	if p.Report.line("apps") != library("apps") || p.Report.line("plugins") != library("plugins") || p.Report.line("default").Word != NotApplied ||
 		p.Report.line("cases").Word != NotApplied || p.Report.line("skills").Part != "" ||
 		p.Report.line("run").Word != NotApplied || p.Report.line("limits").Word != NotApplied ||
 		!slices.Equal(p.GuideOverrideEnv, []string{"H_HOME"}) {
@@ -187,13 +199,13 @@ func TestNoArgumentOpensAWall(t *testing.T) {
 			case "run":
 				extra.RunArgs = args
 			}
-			if p, err := Plan(&layers.Merged{}, recipe, extra); code(err) != CodeRecipe || p != nil {
+			if p, err := Plan(&layers.Merged{}, recipe, extra, nil); code(err) != CodeRecipe || p != nil {
 				t.Errorf("%s: %q passes: %v", name, args, err)
 			}
 		}
 	}
 	for _, command := range []string{"", "h --yolo", "/bin/h", "../h", "-h"} {
-		if _, err := Plan(&layers.Merged{}, &Recipe{ID: "h", Command: command, GuidePath: "/h"}, nil); code(err) != CodeRecipe {
+		if _, err := Plan(&layers.Merged{}, &Recipe{ID: "h", Command: command, GuidePath: "/h"}, nil, nil); code(err) != CodeRecipe {
 			t.Errorf("the command %q passes: %v", command, err)
 		}
 	}

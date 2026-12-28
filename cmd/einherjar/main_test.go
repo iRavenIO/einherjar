@@ -8,9 +8,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/iRavenIO/brokkr/bundle"
 
 	"github.com/iRavenIO/einherjar/profile"
 	"github.com/iRavenIO/einherjar/skills"
@@ -522,7 +525,13 @@ func TestPin(t *testing.T) {
 	d.want(good, nil, "check", "profiles/reviewer")
 	d.want(good, notes, "show", "reviewer")
 	d.want(good, []string{`"skill_facts"`, `"skill": "checklist"`}, "show", "reviewer", "--json")
-	d.want(good, nil, place...)
+	d.want(good, []string{"skills        applied       checklist"}, place...)
+	if err := bundle.Check(filepath.Join(d.root, os.Getenv("HOME"), ".claude/skills/checklist"), skill.Digest); err != nil {
+		t.Error(err)
+	}
+	if err := os.RemoveAll(filepath.Join(d.root, os.Getenv("HOME"))); err != nil {
+		t.Fatal(err)
+	}
 
 	script := filepath.Join(d.repo, "skills/checklist/scripts/run.sh")
 	d.put(script, "#!/bin/sh\necho two\n")
@@ -614,6 +623,9 @@ func TestSetDigests(t *testing.T) {
 func TestNameThatIsNotUTF8(t *testing.T) {
 	d := skilled(t, "")
 	if err := os.Symlink("SKILL.md", filepath.Join(d.repo, "skills/checklist/a\xff.md")); err != nil {
+		if runtime.GOOS == "linux" {
+			t.Fatal(err)
+		}
 		t.Skip(err)
 	}
 	var found []finding
@@ -644,4 +656,19 @@ func TestTwoLayersWithOneSkill(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &have); err != nil || len(have.Facts) != 1 || len(have.Facts[0].Facts.Scripts) != 1 {
 		t.Errorf("have %+v, %v", have, err)
 	}
+}
+
+func TestShowNamesASkillPutAway(t *testing.T) {
+	d := skilled(t, "")
+	d.want(good, nil, "pin", "reviewer")
+	skill, err := skills.Read(filepath.Join(d.repo, "skills/checklist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.layer(filepath.Join(d.repo, "bases/acme"),
+		`"kind":"base","name":"acme","description":"d","skills":[{"name":"checklist","digest":"`+skill.Digest+`"}]`, baseText)
+	other := "sha256:" + strings.Repeat("1", 64)
+	d.layer(filepath.Join(d.repo, "profiles/reviewer"),
+		`"kind":"profile","name":"reviewer","description":"d","skills":[{"name":"checklist","digest":"`+other+`"}]`, agentText)
+	d.want(good, []string{"skill put away", "checklist " + other}, "show", "reviewer")
 }

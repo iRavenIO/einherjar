@@ -53,6 +53,9 @@ func Merge(bases []*profile.Layer, agent, person *profile.Layer) (*Merged, error
 			fmt.Fprintf(&text, "===== %s =====\n\n%s", source, block)
 			merged.Blocks = append(merged.Blocks, Block{source, block})
 		}
+		for _, part := range layer.Skills {
+			merged.skill(part, source)
+		}
 		if len(layer.Skills)+len(layer.Plugins)+len(layer.Apps)+len(layer.Cases) > 0 || layer.Default != "" {
 			merged.Brings = append(merged.Brings,
 				Bring{source, layer.Skills, layer.Plugins, layer.Apps, layer.Default, layer.Cases})
@@ -61,6 +64,16 @@ func Merge(bases []*profile.Layer, agent, person *profile.Layer) (*Merged, error
 	merged.Text = text.String()
 	merged.Bytes = len(merged.Text)
 	return merged, nil
+}
+
+func (m *Merged) skill(part profile.Part, source Source) {
+	at := slices.IndexFunc(m.Skills, func(s Skill) bool { return s.Name == part.Name })
+	switch {
+	case at < 0:
+		m.Skills = append(m.Skills, Skill{Name: part.Name, Digest: part.Digest, Source: source})
+	case m.Skills[at].Digest != part.Digest:
+		m.Skills[at].PutAway = append(m.Skills[at].PutAway, Other{part.Digest, source})
+	}
 }
 
 func sortBases(bases []*profile.Layer) ([]*profile.Layer, error) {

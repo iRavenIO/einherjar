@@ -198,6 +198,16 @@
           }
         ]
       }
+    ],
+    "skills": [
+      {
+        "name": "linter",
+        "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "source": {
+          "kind": "base",
+          "name": "d"
+        }
+      }
     ]
   }
 }

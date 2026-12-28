@@ -34,6 +34,7 @@ type Merged struct {
 	Model   Model   `json:"model"`
 	Limits  Limits  `json:"limits"`
 	Brings  []Bring `json:"brings,omitempty"`
+	Skills  []Skill `json:"skills,omitempty"`
 }
 
 // Block is the text of one layer as it stands in Text, without its header.
@@ -62,6 +63,20 @@ type Bring struct {
 	Apps    []profile.Part `json:"apps,omitempty"`
 	Default string         `json:"default,omitempty"`
 	Cases   []profile.Case `json:"cases,omitempty"`
+}
+
+// Skill is one skill of the merged profile. When two layers name it with two digests, the earlier layer's holds.
+type Skill struct {
+	Name    string  `json:"name"`
+	Digest  string  `json:"digest"`
+	Source  Source  `json:"source"`
+	PutAway []Other `json:"put_away,omitempty"`
+}
+
+// Other is a digest that does not hold.
+type Other struct {
+	Digest string `json:"digest"`
+	Source Source `json:"source"`
 }
 
 // The codes of the faults.
